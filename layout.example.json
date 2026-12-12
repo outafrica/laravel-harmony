@@ -1,0 +1,8 @@
+{
+    "_token": "40 random letters and digits",
+    "_previous": { "url": "https://example.test/payments" },
+    "_flash": { "old": ["errors"], "new": [] },
+    "_auth": { "web": { "id": "42", "fingerprint": "hex HMAC-SHA256 of the user's password hash, keyed with the decoded APP_KEY" } },
+    "errors": { "default": { "format": ":message", "messages": { "email": ["These credentials do not match our records."] } } },
+    "your_own_key": "any JSON value"
+}

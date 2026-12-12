@@ -1,0 +1,187 @@
+<?php
+
+namespace LaravelHarmony;
+
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Contracts\Auth\Authenticatable;
+
+/**
+ * Laravel's session guard, storing a login and its "remember me" cookie as Laravel Rust and Go do.
+ *
+ * Every request checks the fingerprint against the user's current password hash,
+ * so a session that holds only a user ID logs nobody in.
+ */
+class HarmonyGuard extends SessionGuard
+{
+    public const LOGIN_KEY = '_auth.web';
+
+    public const ID_KEY = '_auth.web.id';
+
+    public const FINGERPRINT_KEY = '_auth.web.fingerprint';
+
+    public const REMEMBER_COOKIE = 'remember_web';
+
+    /** @var list<string> */
+    protected array $fingerprintKeys = [];
+
+    protected UserIds $userIds = UserIds::Number;
+
+    protected bool $checked = false;
+
+    /** @param list<string> $keys The current key first, then previous ones */
+    public function setFingerprintKeys(array $keys): void
+    {
+        $this->fingerprintKeys = $keys;
+    }
+
+    public function setUserIds(UserIds $userIds): void
+    {
+        $this->userIds = $userIds;
+    }
+
+    public function getName()
+    {
+        return self::ID_KEY;
+    }
+
+    public function getRecallerName()
+    {
+        return self::REMEMBER_COOKIE;
+    }
+
+    public function user()
+    {
+        if (! $this->loggedOut && is_null($this->user) && ! $this->checked) {
+            $this->checked = true;
+            $this->rejectInvalidLogin();
+        }
+
+        return parent::user();
+    }
+
+    public function id()
+    {
+        return $this->user()?->getAuthIdentifier();
+    }
+
+    public function login(Authenticatable $user, $remember = false)
+    {
+        $this->checked = true;
+        parent::login($user, $remember);
+    }
+
+    public function logoutOtherDevices(#[\SensitiveParameter] $password)
+    {
+        parent::logoutOtherDevices($password);
+
+        // The password hash changed, so sign this session again to keep it.
+        if ($this->user) {
+            $this->session->put(self::FINGERPRINT_KEY, $this->fingerprint($this->user, $this->fingerprintKeys[0]));
+        }
+    }
+
+    protected function updateSession($id)
+    {
+        parent::updateSession((string) $id);
+
+        $user = $this->provider->retrieveById($id);
+        $this->session->put(self::FINGERPRINT_KEY, $this->fingerprint($user, $this->fingerprintKeys[0]));
+    }
+
+    protected function clearUserDataFromStorage()
+    {
+        parent::clearUserDataFromStorage();
+
+        $this->session->remove(self::LOGIN_KEY);
+    }
+
+    protected function rejectInvalidLogin(): void
+    {
+        $login = $this->session->get(self::LOGIN_KEY);
+
+        if ($login === null) {
+            return;
+        }
+
+        if (! $this->loginIsValid($login)) {
+            $this->session->invalidate();
+            $this->forgetRecaller();
+        }
+    }
+
+    protected function loginIsValid(mixed $login): bool
+    {
+        if (! is_array($login) || ! is_string($login['fingerprint'] ?? null) || ! $this->userIds->accepts($login['id'] ?? null)) {
+            return false;
+        }
+
+        $user = $this->provider->retrieveById($login['id']);
+
+        return $user
+            && (string) $user->getAuthIdentifier() === $login['id']
+            && $this->fingerprintMatches($user, $login['fingerprint']);
+    }
+
+    protected function recaller()
+    {
+        $cookie = $this->request?->cookies->get(self::REMEMBER_COOKIE);
+
+        return $cookie ? new Recaller($cookie, $this->userIds) : null;
+    }
+
+    protected function userFromRecaller($recaller)
+    {
+        if ($this->recallAttempted) {
+            return;
+        }
+        $this->recallAttempted = true;
+
+        $user = $recaller->valid() ? $this->provider->retrieveByToken($recaller->id(), $recaller->token()) : null;
+        $this->viaRemember = $user
+            && (string) $user->getAuthIdentifier() === $recaller->id()
+            && $this->fingerprintMatches($user, $recaller->hash());
+
+        if (! $this->viaRemember) {
+            $this->forgetRecaller();
+
+            return;
+        }
+
+        return $user;
+    }
+
+    protected function queueRecallerCookie(Authenticatable $user)
+    {
+        $this->getCookieJar()->queue($this->createRecaller(json_encode([
+            'id' => (string) $user->getAuthIdentifier(),
+            'token' => $user->getRememberToken(),
+            'fingerprint' => $this->fingerprint($user, $this->fingerprintKeys[0]),
+            'expires' => time() + $this->getRememberDuration() * 60,
+        ])));
+    }
+
+    protected function forgetRecaller(): void
+    {
+        $this->recallAttempted = true;
+
+        if ($this->recaller()) {
+            $this->getCookieJar()->queue($this->getCookieJar()->forget(self::REMEMBER_COOKIE));
+        }
+    }
+
+    protected function fingerprintMatches(Authenticatable $user, string $fingerprint): bool
+    {
+        foreach ($this->fingerprintKeys as $key) {
+            if (hash_equals($this->fingerprint($user, $key), $fingerprint)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function fingerprint(Authenticatable $user, string $key): string
+    {
+        return hash_hmac('sha256', (string) $user->getAuthPassword(), $key);
+    }
+}
