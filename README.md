@@ -77,6 +77,10 @@ Application::configure()
 ## Tests
 
 ```bash
+composer update && composer test
+```
+
+```bash
 cd go && go test ./...
 ```
 

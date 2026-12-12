@@ -1,0 +1,92 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 5 * * 1' # Every Monday, to catch new framework releases
+  workflow_dispatch:
+  workflow_call: # release.yml runs these first
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}, ${{ matrix.driver }}, ${{ matrix.versions }} versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+        driver: [harmony, harmony-redis]
+        versions: [highest]
+        include:
+          - { php: '8.3', driver: harmony, versions: lowest }
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: redis, pdo_sqlite
+          coverage: none
+      - run: composer validate --strict
+      - run: composer update --no-interaction --no-progress ${{ matrix.versions == 'lowest' && '--prefer-lowest' || '' }}
+      - run: composer test
+        env:
+          SESSION_DRIVER: ${{ matrix.driver }}
+      - if: matrix.versions == 'highest'
+        run: composer audit
+
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - if: github.event_name == 'schedule'
+        name: Use the newest Laravel Go
+        run: go get go.laravel.com@latest && go mod tidy
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go test -fuzz FuzzToNative -fuzztime 60s .
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - if: github.event_name == 'schedule'
+        name: Use the newest dependencies
+        run: cargo update
+      - run: cargo clippy --all-targets --features redis,laravel-rust/database-sqlite -- -D warnings
+      - run: cargo test --features redis,laravel-rust/database-sqlite
+      - run: cargo package --features redis,laravel-rust/database-sqlite
+      - run: cargo install cargo-audit --version 0.23.0 --locked && cargo audit

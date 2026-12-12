@@ -3,7 +3,12 @@ name = "laravel-harmony"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
+description = "Share one login session between Laravel PHP, Rust and Go"
 license = "MIT"
+
+# Laravel Rust only builds with a database driver.
+[package.metadata.docs.rs]
+features = ["redis", "laravel-rust/database-sqlite"]
 
 [features]
 redis = ["laravel-rust/redis"]

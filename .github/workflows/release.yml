@@ -1,0 +1,103 @@
+# Run this from the Actions tab on the main branch. Nothing is tagged or published until
+# every test passes. It is safe to run again if a step fails.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, such as 0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/check-release.sh
+        env:
+          VERSION: ${{ inputs.version }}
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/tests.yml
+
+  rust:
+    name: Publish to crates.io
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # Proves to crates.io that this workflow is ours, so no token is stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: published
+        name: See if this version is already there
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          status=$(curl -sS -o versions -w '%{http_code}' https://index.crates.io/la/ra/laravel-harmony)
+          case $status in
+            200) jq -e --arg v "$VERSION" 'select(.vers == $v)' versions > /dev/null && echo "yes=true" >> "$GITHUB_OUTPUT" || echo "yes=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "::error::Publish the first version by hand. See RELEASING.md."; exit 1 ;;
+            *) echo "::error::crates.io answered $status"; exit 1 ;;
+          esac
+          rm versions
+      - if: steps.published.outputs.yes == 'false'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: steps.published.outputs.yes == 'false'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - if: steps.published.outputs.yes == 'false'
+        run: cargo publish --features redis,laravel-rust/database-sqlite # Laravel Rust only builds with a database driver
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  tags:
+    name: Publish for PHP and Go
+    needs: rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Packagist reads the first tag. Go needs its folder's name in the second.
+      - name: Create the tags
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$(git ls-remote origin "refs/tags/v$VERSION" | cut -f1)" != "$GITHUB_SHA" ]; then
+            git tag "v$VERSION" && git tag "go/v$VERSION"
+            git push --atomic origin "v$VERSION" "go/v$VERSION"
+          fi
+      - name: Create the GitHub release
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VERSION" > /dev/null 2>&1 && exit 0
+          case $VERSION in 0.*|*-*) early=--prerelease ;; *) early= ;; esac
+          awk -v v="$VERSION" '/^## /{show = ($2 == v); next} show' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" $early
+      - name: Tell Go about the new version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          module=$(awk '$1 == "module" {print $2}' go/go.mod)
+          cd "$RUNNER_TEMP" && GOPROXY=https://proxy.golang.org go list -m "$module@v$VERSION"
