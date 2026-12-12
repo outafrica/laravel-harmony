@@ -71,6 +71,57 @@ jobs:
       - run: go test -fuzz FuzzToNative -fuzztime 60s .
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
+  together:
+    name: PHP, Rust and Go together, ${{ matrix.store }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { store: SQLite, runs: sqlite sqlite-ulid-encrypted sqlite-connection }
+          - { store: MySQL, runs: mysql mysql-uuid-encrypted mysql-ulid }
+          - { store: PostgreSQL, runs: pgsql pgsql-uuid-encrypted pgsql-ulid }
+          - { store: Redis, runs: redis redis-uuid-encrypted }
+    services:
+      mysql:
+        image: mysql:8.4
+        ports: ['33306:3306']
+        env: { MYSQL_DATABASE: harmony, MYSQL_USER: harmony, MYSQL_PASSWORD: harmony, MYSQL_RANDOM_ROOT_PASSWORD: 'yes' }
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uharmony -pharmony" --health-interval 5s --health-retries 20
+      postgres:
+        image: postgres:17
+        ports: ['35432:5432']
+        env: { POSTGRES_DB: harmony, POSTGRES_USER: harmony, POSTGRES_PASSWORD: harmony }
+        options: --health-cmd "pg_isready -U harmony" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['36379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: redis, pdo_sqlite, pdo_mysql, pdo_pgsql
+          coverage: none
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: github.event_name == 'schedule'
+        name: Use the newest frameworks
+        run: |
+          composer update --no-interaction --no-progress --working-dir e2e/app
+          (cd e2e/app/Modules/.runtime/go && go get go.laravel.com@latest && go mod tidy)
+          (cd e2e/app/Modules/.runtime/rust && cargo update)
+      - run: e2e/databases.sh ${{ matrix.runs }}
+        env:
+          SERVERS: running
+
   rust:
     name: Rust
     runs-on: ubuntu-latest

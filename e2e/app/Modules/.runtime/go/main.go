@@ -1,0 +1,31 @@
+// The Go companion. Generated from the enabled Go modules.
+package main
+
+import (
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
+	"go.laravel.com/db/postgres"
+	"go.laravel.com/db/sqlite"
+	"harmony.test/laravel-harmony"
+	"modules/blog"
+)
+
+func main() {
+	laravel.Run(laravel.Options{
+		Packages: []laravel.Package{harmony.New(), blog.New()},
+		Users:    []laravel.UserProvider{harmony.Users()},
+		Configure: func(cfg *config.Config, env *config.Env) {
+			if name := cfg.Session.Connection; name != "" && cfg.Session.Driver == "harmony" {
+				cfg.Database.Connections = map[string]config.Connection{name: {URL: env.String("SESSION_DATABASE_URL", "")}}
+			}
+		},
+		Drivers: []db.Driver{sqlite.Driver, mysql.Driver, postgres.Driver},
+		Middleware: func(m *laravel.Middleware, _ *config.Config) {
+			m.Proxies = []string{"127.0.0.1"}
+			m.Web.Append(auth.Session[harmony.HostUser]{})
+		},
+	})
+}

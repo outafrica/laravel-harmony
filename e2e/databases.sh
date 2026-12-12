@@ -1,0 +1,97 @@
+#!/bin/bash
+# Runs test.py on every store: ./databases.sh, or name some: ./databases.sh mysql redis
+# Add options to a name with dashes: uuid, ulid, encrypted, connection. For example: pgsql-uuid-encrypted
+# Starts its own empty MySQL, PostgreSQL and Redis servers and removes them afterwards.
+# It never connects to a server that was already running, unless SERVERS=running says they are there
+# for this test, as in GitHub's checks. Everything in their "harmony" database is deleted.
+cd "$(dirname "$0")"
+pg=${PG_BIN:-$(dirname "$(command -v postgres || ls /Users/Shared/DBngin/postgresql/*/bin/postgres 2>/dev/null | tail -1)")}
+mysql=${MYSQL_BIN:-$(dirname "$(command -v mysqld)")}
+redis=${REDIS_BIN:-$(dirname "$(command -v redis-server || ls /Users/Shared/DBngin/redis/*/bin/redis-server 2>/dev/null | tail -1)")}
+data=$(mktemp -d /tmp/harmony.XXXXXX)
+servers=()
+site=
+stop_site() { [ -n "$site" ] && kill "$site" 2>/dev/null && wait "$site" 2>/dev/null; site=; }
+trap 'stop_site; kill "${servers[@]}" 2>/dev/null; wait; rm -rf "$data"' EXIT
+trap 'exit 130' INT TERM
+
+listening() { nc -z 127.0.0.1 "$1" 2>/dev/null; }
+must_be_free() { for p in "$@"; do if listening "$p"; then echo "Port $p is in use"; exit 1; fi; done; }
+wait_for() { for _ in $(seq 1 120); do listening "$1" && return; sleep 1; done; echo "Nothing started on port $1"; exit 1; }
+
+start_mysql() {
+    [ "$SERVERS" = running ] && { wait_for 33306; return; }
+    must_be_free 33306
+    "$mysql/mysqld" --no-defaults --initialize-insecure --datadir="$data/mysql" 2> "$data/mysql.log" || { cat "$data/mysql.log"; exit 1; }
+    "$mysql/mysqld" --no-defaults --datadir="$data/mysql" --bind-address=127.0.0.1 --port=33306 --mysqlx=OFF --socket="$data/mysql.sock" 2>> "$data/mysql.log" & servers+=($!)
+    wait_for 33306
+    "$mysql/mysql" --no-defaults -uroot -S "$data/mysql.sock" -e "create database harmony; create user harmony@'127.0.0.1' identified by 'harmony'; grant all on harmony.* to harmony@'127.0.0.1'"
+}
+start_pgsql() {
+    [ "$SERVERS" = running ] && { wait_for 35432; return; }
+    must_be_free 35432
+    "$pg/initdb" -D "$data/pgsql" -U harmony -A trust -E UTF8 --locale=C > "$data/pgsql.log" 2>&1 || { cat "$data/pgsql.log"; exit 1; }
+    "$pg/postgres" -D "$data/pgsql" -p 35432 -c listen_addresses=127.0.0.1 -k "$data" >> "$data/pgsql.log" 2>&1 & servers+=($!)
+    wait_for 35432; sleep 1
+    "$pg/createdb" -h 127.0.0.1 -p 35432 -U harmony harmony
+}
+start_redis() {
+    [ "$SERVERS" = running ] && { wait_for 36379; return; }
+    must_be_free 36379
+    "$redis/redis-server" --port 36379 --bind 127.0.0.1 --save "" --dir "$data" > "$data/redis.log" 2>&1 & servers+=($!)
+    wait_for 36379
+}
+
+# The first build takes minutes, so do it before waiting for a server to answer.
+export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+(cd app/Modules/.runtime/rust && cargo build -q) || exit 1
+
+result=0
+everything="sqlite mysql pgsql redis sqlite-ulid-encrypted mysql-uuid-encrypted pgsql-uuid-encrypted redis-uuid-encrypted mysql-ulid pgsql-ulid sqlite-connection"
+started=" "
+for name in "${@:-$everything}"; do for run in $name; do
+    store=${run%%-*}
+    must_be_free 8700 8701 8702
+    (
+        export DB_CONNECTION=sqlite SESSION_DRIVER=harmony
+        case $store in
+            mysql) export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=33306 DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
+            pgsql) export DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=35432 DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
+            redis) export SESSION_DRIVER=harmony-redis REDIS_HOST=127.0.0.1 REDIS_PORT=36379 ;;
+        esac
+        case $run in *-uuid*) export HARMONY_USER_IDS=uuid ;; *-ulid*) export HARMONY_USER_IDS=ulid ;; *) export HARMONY_USER_IDS=number ;; esac
+        case $run in *-encrypted*) export SESSION_ENCRYPT=true ;; *) export SESSION_ENCRYPT=false ;; esac
+        case $run in *-connection*) export SESSION_CONNECTION=sessions ;; esac
+        export APP_KEY="base64:$(openssl rand -base64 32)"
+        export -p > "$data/env"
+    )
+    case $started in *" $store "*) ;; *)
+        case $store in mysql|pgsql|redis) "start_$store" ;; sqlite) ;; *) echo "Unknown store: $store"; exit 1 ;; esac
+        started="$started$store " ;;
+    esac
+    with_settings() { (. "$data/env"; exec "$@"); }
+    start_site() {
+        (. "$data/env"; exec ./serve.sh) >> "$data/serve.log" 2>&1 & site=$!
+        wait_for 8701; wait_for 8702; wait_for 8700
+    }
+    restart_site() { stop_site; for _ in $(seq 1 20); do listening 8700 || listening 8701 || listening 8702 || break; sleep 0.5; done; }
+
+    with_settings ./setup.sh > /dev/null || exit 1
+    : > "$data/serve.log"; start_site
+    for language in rust go; do
+        with_settings php app/artisan module:exec $language -- migrate --force > "$data/migrate.txt" 2>&1 || { echo "FAIL  $language migration on $run"; cat "$data/migrate.txt"; result=1; }
+    done
+    with_settings ./test.py > "$data/$run.txt" 2>&1 || result=1
+
+    # Change APP_KEY, first keeping the old key and then forgetting it.
+    with_settings ./keys.py before "$data/cookies" > /dev/null || result=1
+    (. "$data/env"; export APP_PREVIOUS_KEYS=$APP_KEY APP_KEY="base64:$(openssl rand -base64 32)"; export -p > "$data/env.new"); mv "$data/env.new" "$data/env"
+    restart_site; start_site; with_settings ./keys.py kept "$data/cookies" >> "$data/$run.txt" 2>&1 || result=1
+    (. "$data/env"; unset APP_PREVIOUS_KEYS; export -p > "$data/env.new"); mv "$data/env.new" "$data/env"
+    restart_site; start_site; with_settings ./keys.py forgotten "$data/cookies" >> "$data/$run.txt" 2>&1 || result=1
+
+    head -1 "$data/$run.txt"; grep -v '^ok\|^==\|^$\|^all passed\|failed$' "$data/$run.txt" | head -60; grep -c '^ok' "$data/$run.txt" | sed 's/$/ checks passed/'
+    grep -iE 'error|panic' "$data/serve.log" | grep -v ' \[[0-9]*\]: ' | cut -c1-250 | sort | uniq -c | head -5
+    restart_site
+done; done
+exit $result

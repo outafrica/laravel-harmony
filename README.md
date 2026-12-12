@@ -88,6 +88,12 @@ cd go && go test ./...
 cd rust && cargo test --features redis,laravel-rust/database-sqlite
 ```
 
+Log in with one language and continue in another, on SQLite, MySQL, PostgreSQL and Redis. See [e2e](e2e) first:
+
+```bash
+./e2e/databases.sh
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

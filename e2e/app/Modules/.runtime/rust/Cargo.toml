@@ -1,0 +1,21 @@
+[package]
+name = "runtime"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[lib]
+name = "app"
+
+[[bin]]
+name = "runtime"
+path = "src/main.rs"
+
+[dependencies]
+laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "database-mysql", "database-postgres", "redis"] }
+laravel-harmony = { path = "../../../../../rust", features = ["redis"] }
+module-payments = { path = "../../Payments" }
+
+[profile.dev]
+debug = false
