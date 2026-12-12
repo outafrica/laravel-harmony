@@ -6,7 +6,7 @@ On GitHub, open this repository's **Security** tab and choose **Report a vulnera
 
 ## Status
 
-This is an early version and has not had an outside security review. Do not use it in production.
+This is an early version and has not had an outside security review. Do not use it in production. [Security testing](docs/security-testing.md) lists the attacks it is tested against and what is still missing.
 
 ## Known limits
 

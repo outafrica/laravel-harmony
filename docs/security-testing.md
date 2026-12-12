@@ -1,0 +1,69 @@
+# Security testing
+
+Laravel Harmony decides who is logged in across three languages, so a mistake in it could become a serious vulnerability. This page lists how it protects logins, which attacks it is tested against, and what is missing. To report a problem, see [SECURITY.md](../SECURITY.md).
+
+It is not for production until every gate at the end is met.
+
+## Design rules
+
+1. **A user ID alone never logs anyone in.** Every request also checks a signature of the user's current password, made with `APP_KEY`.
+2. **No PHP serialization.** Sessions are plain JSON. The PHP package refuses to start with `session.serialization` set to `php`, because a forged session could then create PHP objects.
+3. **A logged-out session stays gone.** A request that was already running cannot save it again.
+4. **Anything unexpected means "guest".** A damaged or unknown session never logs anyone in and never crashes a page.
+
+If one app passes requests on to another, as the [test app](../e2e) does, two more rules are up to that app:
+
+- **Only one app opens the session per request.** The first passes the cookie on and leaves the session alone.
+- **The first app sets the forwarding headers.** It removes any copies sent by a visitor.
+
+## What is tested
+
+The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, with sessions in SQLite, MySQL, PostgreSQL and Redis. [More tests](../e2e/keys.py) change `APP_KEY`.
+
+| Attack or failure | Result |
+| --- | --- |
+| Using a known session ID after login | Refused, login creates a new ID |
+| Reusing a copied cookie after logout | Refused |
+| Slow request saving a session that was just logged out, in all 9 combinations | Stays logged out |
+| Changing the user ID in a stored session | Refused |
+| Missing, empty or wrong-type signature | Refused |
+| 22 malformed or foreign IDs, such as `1abc`, `01`, `1e0`, a 30-digit number and an SQL injection | Refused |
+| A list in place of the ID | Refused |
+| Old sessions after a password change | Refused |
+| Expired session | Refused |
+| Unencrypted or made-up session cookie | Ignored |
+| Form without its CSRF token | Refused |
+| Faked `X-Forwarded-*`, `Forwarded` and `X-Module-*` headers | No effect on the address or redirects |
+| Damaged session data and wrong types | Guest page, no crash |
+| Reading a stored session without the key, with encryption on | Not possible |
+| Encrypted session that was changed, cut short, or replaced with an unencrypted one | Refused |
+| "Remember me" cookie copied before logout, in all 9 combinations | Refused |
+| "Remember me" cookie after a password change | Refused |
+| Forged "remember me" cookies: another user, wrong or missing token or signature, not encrypted, PHP's own format, or made from a session cookie | Refused |
+| Logging out other devices | They are logged out, this one stays |
+| New `APP_KEY`, old one kept in `APP_PREVIOUS_KEYS` | Sessions and "remember me" keep working |
+| New `APP_KEY`, old one dropped | Everyone is a guest, no crash |
+| Browser names with invalid text, emoji or 5,000 letters | No crash |
+| 30 requests at once on one session, and 30 new visitors at once | All work |
+
+The Go converter also ran 1,000,000 random inputs without a crash or an invalid login. PHP and Rust have no such test yet.
+
+## Known gaps
+
+- **"Remember me" cookies do not expire on the server.** Laravel Rust and Go 0.3 leave the expiry date out, so only the browser removes an old cookie. A copied one works until the user logs out or changes their password. Their unreleased code adds the date. Once it is released, PHP will refuse cookies without one as well.
+- **Lost updates:** when two requests save the same session at once, the last one wins. Laravel has the same behaviour today.
+- **Changing a password in PHP** logs out that user's own session too, unless the app uses `Auth::logoutOtherDevices()` or logs them in again.
+- **User IDs of any other kind,** such as custom text, are not supported.
+
+## Before production use
+
+| Gate | Status |
+| --- | --- |
+| Every test above passes on all four stores | Met. Checked on every change and before every release |
+| The tests run against new framework releases | Met. Checked every Monday |
+| No known vulnerabilities in the packages it uses | Met. Checked on every change |
+| The PHP, Rust and Go converters each get an hour of random input before a release | Not met. Only Go has this test, for a minute per change |
+| "Remember me" expiry is enforced in all three languages | Not met. Waiting for the next Laravel Rust and Go releases |
+| **Someone outside the project with security experience has reviewed it** | Not met. Tests written by the author miss what the author did not think of |
+
+If you can help with a review, please do. Start with the [PHP guard](../src/HarmonyGuard.php), the [Go converter](../go/layout.go) and the [Rust converter](../rust/src/layout.rs), and report what you find privately.

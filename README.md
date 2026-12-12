@@ -106,6 +106,8 @@ Log in with one language and continue in another, on SQLite, MySQL, PostgreSQL a
 ./e2e/databases.sh
 ```
 
+The attacks it is tested against, and what is still missing, are in [Security testing](docs/security-testing.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
