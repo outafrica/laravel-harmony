@@ -90,6 +90,8 @@ abstract class SessionHandler implements SessionHandlerInterface
         if (! is_array($data)) {
             return [];
         }
+        // Laravel would read the key "_auth.web" in place of "web" inside "_auth". Rust and Go would not.
+        $data = array_filter($data, fn ($key) => ! preg_match('/^(_auth|_flash|_previous|errors)\./', $key), ARRAY_FILTER_USE_KEY);
         if (! is_string($data['_token'] ?? null)) {
             unset($data['_token']);
         }
@@ -98,14 +100,26 @@ abstract class SessionHandler implements SessionHandlerInterface
         }
         if (! is_array($data['_flash']['old'] ?? null) || ! is_array($data['_flash']['new'] ?? null)) {
             unset($data['_flash']);
+        } else {
+            $data['_flash'] = ['old' => $this->onlyText($data['_flash']['old']), 'new' => $this->onlyText($data['_flash']['new'])];
         }
-        if (isset($data['errors'])) {
-            $data['errors'] = array_filter(
+        if (array_key_exists('errors', $data)) {
+            $bags = array_filter(
                 is_array($data['errors']) ? $data['errors'] : [],
                 fn ($bag) => is_array($bag['messages'] ?? null) && is_string($bag['format'] ?? null),
             );
+            $data['errors'] = array_map(fn ($bag) => [
+                'format' => $bag['format'],
+                'messages' => array_map($this->onlyText(...), array_filter($bag['messages'], is_array(...))),
+            ], $bags);
         }
 
         return $data;
+    }
+
+    /** @return list<string> */
+    protected function onlyText(array $values): array
+    {
+        return array_values(array_filter($values, is_string(...)));
     }
 }

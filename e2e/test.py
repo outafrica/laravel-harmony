@@ -170,6 +170,13 @@ for lang in PAGES:
         p = b.page(lang)
         check(f"{lang}: a damaged session ({bad[:12]!r}) is a guest, not a crash", p["code"] == 200 and p["user"] == "guest", f"{p['code']} {p['user']}")
 
+    # Found by the random-input tests.
+    for name, change in {"a list inside the flash list": {"_flash": {"old": [{"a": ["b"]}], "new": []}}, "no validation errors": {"errors": None},
+                         "lists inside a validation message": {"errors": {"default": {"format": ":message", "messages": {"email": [["Bad."], "Bad."]}}}},
+                         "another user under the key _auth.web": {"_auth.web": {"id": brian, "fingerprint": store("fingerprint", "brian@example.test")}}}.items():
+        b = fresh(); b.login("php"); data = json.loads(store("sessions")[0]["payload"]); data.update(change); store("payload", json.dumps(data)); p = b.page(lang)
+        check(f"{lang}: a session with {name} keeps its user and works", p["code"] == 200 and p["user"] == "amina@example.test", f"{p['code']} {p['user']}")
+
     b = fresh(); b.login("php"); store("expire"); time.sleep(0.01)
     check(f"{lang}: an expired session is refused", b.page(lang)["user"] == "guest")
 

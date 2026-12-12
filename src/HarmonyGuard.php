@@ -105,6 +105,7 @@ class HarmonyGuard extends SessionGuard
 
         if (! $this->loginIsValid($login)) {
             $this->session->invalidate();
+            $this->session->regenerateToken();
             $this->forgetRecaller();
         }
     }
