@@ -2,6 +2,8 @@
 
 mod codec;
 mod layout;
+#[cfg(test)]
+mod random_input;
 #[cfg(feature = "redis")]
 mod redis;
 mod user;

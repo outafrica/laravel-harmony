@@ -30,6 +30,8 @@ jobs:
   tests:
     needs: check
     uses: ./.github/workflows/tests.yml
+    with:
+      fuzz_seconds: 3600
 
   rust:
     name: Publish to crates.io

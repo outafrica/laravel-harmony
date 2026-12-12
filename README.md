@@ -106,6 +106,12 @@ Log in with one language and continue in another, on SQLite, MySQL, PostgreSQL a
 ./e2e/databases.sh
 ```
 
+Damage sessions at random for longer than the usual second. If one fails, it prints a `FUZZ_SEED` to repeat the run:
+
+```bash
+FUZZ_SECONDS=60 vendor/bin/phpunit --filter RandomInput
+```
+
 The attacks it is tested against, and what is still missing, are in [Security testing](docs/security-testing.md).
 
 ## License

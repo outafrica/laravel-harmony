@@ -46,7 +46,21 @@ The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go
 | Browser names with invalid text, emoji or 5,000 letters | No crash |
 | 30 requests at once on one session, and 30 new visitors at once | All work |
 
-The Go converter also ran 1,000,000 random inputs without a crash or an invalid login. PHP and Rust have no such test yet.
+Sessions are also damaged at random, in [PHP](../tests/RandomInputTest.php), [Rust](../rust/src/random_input.rs) and [Go](../go/layout_test.go), and "remember me" cookies in PHP. Whatever they hold, nothing may crash, and no login may survive with an ID that isn't exactly right. PHP also checks that the signature matches. An hour of each on 12 December 2026 gave:
+
+| Tested | Inputs | Failures |
+| --- | --- | --- |
+| PHP sessions | 32 million | 0 |
+| PHP "remember me" cookies | 50 million | 0 |
+| Rust sessions | 118 million | 0 |
+| Go sessions | 49 million | 0 |
+
+While being written, the PHP test found four mistakes, which are fixed:
+
+- Damaged flash data failed the page.
+- Damaged validation errors did too.
+- After refusing a login, the new session had no CSRF token, so the visitor's first form failed.
+- PHP read a key named `_auth.web`, which Rust and Go ignore, so they could disagree about who was logged in. It still needed a valid signature.
 
 ## Known gaps
 
@@ -62,7 +76,7 @@ The Go converter also ran 1,000,000 random inputs without a crash or an invalid 
 | Every test above passes on all four stores | Met. Checked on every change and before every release |
 | The tests run against new framework releases | Met. Checked every Monday |
 | No known vulnerabilities in the packages it uses | Met. Checked on every change |
-| The PHP, Rust and Go converters each get an hour of random input before a release | Not met. Only Go has this test, for a minute per change |
+| The PHP, Rust and Go converters each get an hour of random input before a release | Met. The release workflow does it, and every change gets a minute |
 | "Remember me" expiry is enforced in all three languages | Not met. Waiting for the next Laravel Rust and Go releases |
 | **Someone outside the project with security experience has reviewed it** | Not met. Tests written by the author miss what the author did not think of |
 

@@ -18,6 +18,6 @@ Go needs no account.
 3. Merge to `main`.
 4. In the Actions tab, run **Release** with that version, and approve it when asked.
 
-It runs every test first, then publishes to crates.io, then creates the tags that Packagist and Go read. For the first release, publish to crates.io by hand from the same commit. The workflow skips that step.
+It runs every test first, with an hour of random input for each language, so it takes over an hour. It then publishes to crates.io, then creates the tags that Packagist and Go read. For the first release, publish to crates.io by hand from the same commit. The workflow skips that step.
 
 A published version can't be changed or reused. If something is wrong, release a new one.
