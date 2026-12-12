@@ -6,6 +6,7 @@ import (
 	"html"
 	"time"
 
+	harmony "github.com/outafrica/laravel-harmony/go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -14,7 +15,6 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
-	"harmony.test/laravel-harmony"
 )
 
 type Blog struct{}

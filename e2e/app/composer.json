@@ -6,7 +6,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
-        "harmony/laravel-harmony": "@dev",
+        "outafrica/laravel-harmony": "@dev",
         "laravel/framework": "^13.17"
     },
     "autoload": {

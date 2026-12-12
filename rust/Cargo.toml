@@ -5,6 +5,8 @@ edition = "2024"
 rust-version = "1.99"
 description = "Share one login session between Laravel PHP, Rust and Go"
 license = "MIT"
+repository = "https://github.com/outafrica/laravel-harmony"
+readme = "../README.md"
 
 # Laravel Rust only builds with a database driver.
 [package.metadata.docs.rs]

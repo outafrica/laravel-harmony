@@ -2,7 +2,7 @@
 
 Share one login session between Laravel apps in PHP, Rust and Go. Log in to one, and the others know who you are.
 
-> **Early version, not for production.** It has not had an outside security review. See [SECURITY.md](SECURITY.md).
+> **Early version, not for production.** It has not had an outside security review. See [SECURITY.md](SECURITY.md). It is not on Packagist or crates.io yet, so the install commands below work from the first release.
 
 This is a community package. It is not made or endorsed by Laravel.
 
@@ -37,6 +37,10 @@ Give every app the same values:
 
 ## PHP
 
+```bash
+composer require outafrica/laravel-harmony
+```
+
 In `config/session.php`, set `'serialization' => 'json'`. In `config/auth.php`, use the `harmony` driver for the `web` guard:
 
 ```php
@@ -50,6 +54,10 @@ Run `php artisan migrate` to create the `harmony_sessions` table. People with PH
 
 ## Go
 
+```bash
+go get github.com/outafrica/laravel-harmony/go
+```
+
 ```go
 laravel.Run(laravel.Options{
     Packages: []laravel.Package{harmony.New()},
@@ -61,6 +69,10 @@ laravel.Run(laravel.Options{
 ```
 
 ## Rust
+
+```bash
+cargo add laravel-harmony
+```
 
 For Redis, turn on the `redis` feature.
 

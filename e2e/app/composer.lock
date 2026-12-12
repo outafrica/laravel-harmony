@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4c7e58e7c82cf82158f60455a9e3545b",
+    "content-hash": "a5f10ba2398989a84eee0cccb0090178",
     "packages": [
         {
             "name": "brick/math",
@@ -1061,53 +1061,6 @@
                 }
             ],
             "time": "2026-08-24T17:13:02+00:00"
-        },
-        {
-            "name": "harmony/laravel-harmony",
-            "version": "dev-main",
-            "dist": {
-                "type": "path",
-                "url": "../..",
-                "reference": "7efe7e115da3475b119000fc2177d62093b3e7a6"
-            },
-            "require": {
-                "laravel/framework": "^13.0",
-                "php": "^8.3"
-            },
-            "require-dev": {
-                "orchestra/testbench": "^11.0"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "LaravelHarmony\\HarmonyServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "LaravelHarmony\\": "src/"
-                }
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "LaravelHarmony\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "phpunit"
-                ]
-            },
-            "license": [
-                "MIT"
-            ],
-            "description": "Share one login session between Laravel PHP, Rust and Go",
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
         },
         {
             "name": "laravel/framework",
@@ -2476,6 +2429,53 @@
                 }
             ],
             "time": "2026-11-07T03:57:16+00:00"
+        },
+        {
+            "name": "outafrica/laravel-harmony",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../..",
+                "reference": "cdcefa30ad22f95ddee27ccb2b274fef6f8e324f"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^11.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "LaravelHarmony\\HarmonyServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "LaravelHarmony\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "LaravelHarmony\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Share one login session between Laravel PHP, Rust and Go",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "phpoption/phpoption",
@@ -6045,7 +6045,7 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "harmony/laravel-harmony": 20
+        "outafrica/laravel-harmony": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

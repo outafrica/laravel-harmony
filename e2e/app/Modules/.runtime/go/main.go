@@ -2,6 +2,7 @@
 package main
 
 import (
+	harmony "github.com/outafrica/laravel-harmony/go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,7 +10,6 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
-	"harmony.test/laravel-harmony"
 	"modules/blog"
 )
 

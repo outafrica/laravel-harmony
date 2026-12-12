@@ -3,8 +3,8 @@ module app
 go 1.27
 
 require (
+	github.com/outafrica/laravel-harmony/go v0.0.0
 	go.laravel.com v0.3.0
-	harmony.test/laravel-harmony v0.0.0
 	modules/blog v0.0.0
 )
 
@@ -57,6 +57,6 @@ require (
 )
 
 replace (
-	harmony.test/laravel-harmony => ../../../../../go
+	github.com/outafrica/laravel-harmony/go => ../../../../../go
 	modules/blog => ../../Blog
 )

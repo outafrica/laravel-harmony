@@ -1,4 +1,4 @@
-module harmony.test/laravel-harmony
+module github.com/outafrica/laravel-harmony/go
 
 go 1.27
 
