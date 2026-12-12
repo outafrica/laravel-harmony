@@ -1,0 +1,89 @@
+# Laravel Harmony
+
+Share one login session between Laravel apps in PHP, Rust and Go. Log in to one, and the others know who you are.
+
+> **Early version, not for production.** It has not had an outside security review. See [SECURITY.md](SECURITY.md).
+
+This is a community package. It is not made or endorsed by Laravel.
+
+## What is shared
+
+- The session, including logins, flash messages, validation errors and the CSRF token
+- "Remember me"
+- Logging out, and logging out after a password change
+
+Only simple values can be shared: text, numbers, lists and maps. PHP objects cannot.
+
+## What you need
+
+- Laravel 13 on PHP 8.3 or later, Laravel Rust 0.3, or Laravel Go 0.3
+- The apps on the same domain, so the browser sends them the same cookie
+- One users table, and one place for sessions: SQLite, MySQL, PostgreSQL or Redis
+
+## Settings
+
+Give every app the same values:
+
+| Setting | Value |
+| --- | --- |
+| `APP_KEY` | The same key everywhere |
+| `SESSION_DRIVER` | `harmony` for the database, or `harmony-redis` |
+| `SESSION_COOKIE` | The same name everywhere |
+| `SESSION_LIFETIME` | The same number of minutes everywhere |
+| `SESSION_ENCRYPT` | `true` to encrypt stored sessions |
+| `APP_PREVIOUS_KEYS` | Old keys, so logins survive a new `APP_KEY` |
+| `HARMONY_USER_IDS` | `number` (the default), `uuid` or `ulid` |
+| `SESSION_CONNECTION` | Optional. Another connection for sessions. Rust and Go need one with the same name |
+
+## PHP
+
+In `config/session.php`, set `'serialization' => 'json'`. In `config/auth.php`, use the `harmony` driver for the `web` guard:
+
+```php
+'web' => [
+    'driver' => 'harmony',
+    'provider' => 'users',
+],
+```
+
+Run `php artisan migrate` to create the `harmony_sessions` table. People with PHP's old "remember me" cookie log in once more.
+
+## Go
+
+```go
+laravel.Run(laravel.Options{
+    Packages: []laravel.Package{harmony.New()},
+    Users:    []laravel.UserProvider{harmony.Users()},
+    Middleware: func(m *laravel.Middleware, _ *config.Config) {
+        m.Web.Append(auth.Session[harmony.HostUser]{})
+    },
+})
+```
+
+## Rust
+
+For Redis, turn on the `redis` feature.
+
+```rust
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(HarmonyServiceProvider::from_env());
+    })
+    .with_auth(|auth, _| {
+        auth.session::<model::Users<HostUser>>();
+    })
+```
+
+## Tests
+
+```bash
+cd go && go test ./...
+```
+
+```bash
+cd rust && cargo test --features redis,laravel-rust/database-sqlite
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,8 @@
+# Changelog
+
+## Unreleased
+
+- Shares sessions and logins between Laravel apps in PHP, Rust and Go
+- Keeps sessions in SQLite, MySQL, PostgreSQL or Redis
+- Shares "remember me", encrypted sessions and `APP_KEY` changes
+- Supports number, UUID and ULID user IDs
