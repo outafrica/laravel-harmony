@@ -18,7 +18,7 @@ If one app passes requests on to another, as the [test app](../e2e) does, two mo
 
 ## What is tested
 
-The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, with sessions in SQLite, MySQL, PostgreSQL and Redis. [More tests](../e2e/keys.py) change `APP_KEY`.
+The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, first with a PHP app as the one visitors reach, then a Rust app, then a Go app, with sessions in SQLite, MySQL, PostgreSQL and Redis. [More tests](../e2e/keys.py) change `APP_KEY`, and [others](../e2e/forward.py) check exactly what each app passes on to a module.
 
 | Attack or failure | Result |
 | --- | --- |
@@ -34,6 +34,9 @@ The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go
 | Unencrypted or made-up session cookie | Ignored |
 | Form without its CSRF token | Refused |
 | Faked `X-Forwarded-*`, `Forwarded` and `X-Module-*` headers | No effect on the address or redirects |
+| A `Connection` header that names `X-Forwarded-For`, `Cookie` or `Host`, to hide the visitor's address | No effect |
+| A request with two body lengths, to hide a second request inside it | Refused, or read as one request |
+| Uploads, `PUT` forms and bodies sent in pieces, passed on to another language | Arrive unchanged |
 | Damaged session data and wrong types | Guest page, no crash |
 | Reading a stored session without the key, with encryption on | Not possible |
 | Encrypted session that was changed, cut short, or replaced with an unencrypted one | Refused |
@@ -73,7 +76,7 @@ While being written, the PHP test found four mistakes, which are fixed:
 
 | Gate | Status |
 | --- | --- |
-| Every test above passes on all four stores | Met. Checked on every change and before every release |
+| Every test above passes on all four stores, with each language as the main app | Met. Checked on every change and before every release |
 | The tests run against new framework releases | Met. Checked every Monday |
 | No known vulnerabilities in the packages it uses | Met. Checked on every change |
 | The PHP, Rust and Go converters each get an hour of random input before a release | Met. The release workflow does it, and every change gets a minute |

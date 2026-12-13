@@ -2475,6 +2475,7 @@ dependencies = [
  "laravel-harmony",
  "laravel-rust",
  "serde",
+ "sha2 0.11.3",
  "tokio",
 ]
 

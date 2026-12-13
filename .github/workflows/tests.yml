@@ -110,12 +110,14 @@ jobs:
         working-directory: ${{ matrix.folder || '.' }}
 
   together:
-    name: PHP, Rust and Go together, ${{ matrix.store }}
+    name: ${{ matrix.main }} app with every language, ${{ matrix.store }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        main: [php, rust, go]
+        store: [SQLite, MySQL, PostgreSQL, Redis]
         include:
           - { store: SQLite, runs: sqlite sqlite-ulid-encrypted sqlite-connection }
           - { store: MySQL, runs: mysql mysql-uuid-encrypted mysql-ulid }
@@ -154,11 +156,13 @@ jobs:
         name: Use the newest frameworks
         run: |
           composer update --no-interaction --no-progress --working-dir e2e/app
-          (cd e2e/app/Modules/.runtime/go && go get go.laravel.com@latest && go mod tidy)
-          (cd e2e/app/Modules/.runtime/rust && cargo update)
+          composer update --no-interaction --no-progress --working-dir e2e/app/Modules/.runtime/php
+          for folder in e2e/app/Modules/.runtime/go e2e/go-app; do (cd "$folder" && go get go.laravel.com@latest && go mod tidy); done
+          for folder in e2e/app/Modules/.runtime/rust e2e/rust-app; do (cd "$folder" && cargo update); done
       - run: e2e/databases.sh ${{ matrix.runs }}
         env:
           SERVERS: running
+          MAIN: ${{ matrix.main }}
 
   rust:
     name: Rust

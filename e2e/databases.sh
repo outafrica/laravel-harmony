@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs test.py on every store: ./databases.sh, or name some: ./databases.sh mysql redis
 # Add options to a name with dashes: uuid, ulid, encrypted, connection. For example: pgsql-uuid-encrypted
+# MAIN=rust or MAIN=go tests the Laravel Rust or Laravel Go app instead of the PHP one.
 # Starts its own empty MySQL, PostgreSQL and Redis servers and removes them afterwards.
 # It never connects to a server that was already running, unless SERVERS=running says they are there
 # for this test, as in GitHub's checks. Everything in their "harmony" database is deleted.
@@ -44,14 +45,25 @@ start_redis() {
 
 # The first build takes minutes, so do it before waiting for a server to answer.
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-(cd app/Modules/.runtime/rust && cargo build -q) || exit 1
+export MAIN=${MAIN:-php}
+case $MAIN in
+    php) rust=app/Modules/.runtime/rust ports="8700 8701 8702" ;;
+    rust) rust=rust-app ports="8700 8702 8703" ;;
+    go) rust=app/Modules/.runtime/rust ports="8700 8701 8703" ;;
+    *) echo "Unknown MAIN: $MAIN"; exit 1 ;;
+esac
+(cd $rust && cargo build -q) || exit 1
 
 result=0
+must_be_free $ports
+./setup.sh > "$data/setup.txt" 2>&1 || { tail -30 "$data/setup.txt"; exit 1; }
+./forward.py > "$data/forward.txt" 2>&1 || result=1
+head -1 "$data/forward.txt"; grep -v '^ok\|^==\|^$\|^all passed\|failed$' "$data/forward.txt"; grep -c '^ok' "$data/forward.txt" | sed 's/$/ checks passed/'
 everything="sqlite mysql pgsql redis sqlite-ulid-encrypted mysql-uuid-encrypted pgsql-uuid-encrypted redis-uuid-encrypted mysql-ulid pgsql-ulid sqlite-connection"
 started=" "
 for name in "${@:-$everything}"; do for run in $name; do
     store=${run%%-*}
-    must_be_free 8700 8701 8702
+    must_be_free $ports
     (
         export DB_CONNECTION=sqlite SESSION_DRIVER=harmony
         case $store in
@@ -72,15 +84,12 @@ for name in "${@:-$everything}"; do for run in $name; do
     with_settings() { (. "$data/env"; exec "$@"); }
     start_site() {
         (. "$data/env"; exec ./serve.sh) >> "$data/serve.log" 2>&1 & site=$!
-        wait_for 8701; wait_for 8702; wait_for 8700
+        for port in $ports; do wait_for $port; done
     }
-    restart_site() { stop_site; for _ in $(seq 1 20); do listening 8700 || listening 8701 || listening 8702 || break; sleep 0.5; done; }
+    restart_site() { stop_site; for port in $ports; do for _ in $(seq 1 20); do listening $port || break; sleep 0.5; done; done; }
 
-    with_settings ./setup.sh > /dev/null || exit 1
+    with_settings ./setup.sh > "$data/setup.txt" 2>&1 || { echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"; exit 1; }
     : > "$data/serve.log"; start_site
-    for language in rust go; do
-        with_settings php app/artisan module:exec $language -- migrate --force > "$data/migrate.txt" 2>&1 || { echo "FAIL  $language migration on $run"; cat "$data/migrate.txt"; result=1; }
-    done
     with_settings ./test.py > "$data/$run.txt" 2>&1 || result=1
 
     # Change APP_KEY, first keeping the old key and then forgetting it.

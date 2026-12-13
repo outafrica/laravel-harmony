@@ -3,7 +3,10 @@ package blog
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"html"
+	"io"
 	"time"
 
 	harmony "github.com/outafrica/laravel-harmony/go"
@@ -28,6 +31,8 @@ func (b *Blog) Register(app *laravel.Registrar) error {
 		route.Post("/blog/logout", logout)
 		route.Post("/blog/note", note)
 		route.Get("/blog/slow", slow)
+		route.Put("/blog/name", name)
+		route.Post("/blog/upload", upload)
 	})
 	app.Migrations(db.Migration{Name: "2026_12_12_100001_create_posts_table", Run: func(ctx context.Context) error {
 		return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
@@ -104,6 +109,38 @@ func slow(r *web.Request) *web.Response {
 	r.Session().Put("slow", true)
 
 	return web.Text("slow")
+}
+
+type details struct {
+	Name string      `json:"name"`
+	File *web.Upload `json:"file"`
+}
+
+func name(r *web.Request) *web.Response {
+	form, err := r.Bind[details]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Text(r.Method + " " + form.Name)
+}
+
+func upload(r *web.Request) *web.Response {
+	form, err := r.Bind[details]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	file, err := form.File.Open()
+	if err != nil {
+		return web.Fail(err)
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Text(fmt.Sprintf("%s %s %x", form.Name, form.File.Name, hash.Sum(nil)))
 }
 
 type hello struct{}

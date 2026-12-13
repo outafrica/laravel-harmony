@@ -1,0 +1,3 @@
+<?php
+
+return ['serialization' => 'json'];

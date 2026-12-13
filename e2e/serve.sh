@@ -1,14 +1,21 @@
 #!/bin/bash
-# Builds the companions, then serves the PHP app on http://127.0.0.1:8700 with Rust and Go behind it.
+# Serves the app on http://127.0.0.1:8700 with its modules in the other two languages behind it.
+# MAIN picks the language of the app itself: php (the default), rust or go.
 set -e
 cd "$(dirname "$0")/app"
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-(cd Modules/.runtime/rust && cargo build -q)
-(cd Modules/.runtime/go && go build -o bin/runtime .)
+main=${MAIN:-php}
 app=$PWD
-rust="${CARGO_TARGET_DIR:-$PWD/Modules/.runtime/rust/target}/debug/runtime"
+e2e=$(dirname "$PWD")
+rust_folder=$app/Modules/.runtime/rust rust_program=runtime
+go_folder=$app/Modules/.runtime/go go_program=./bin/runtime
+[ "$main" = rust ] && rust_folder=$e2e/rust-app rust_program=rust-app
+[ "$main" = go ] && go_folder=$e2e/go-app go_program=./bin/go-app
+(cd "$rust_folder" && cargo build -q)
+(cd "$go_folder" && go build -o "$go_program" .)
+rust="${CARGO_TARGET_DIR:-$rust_folder/target}/debug/$rust_program"
 key=${APP_KEY:-$(php -r 'echo parse_ini_file(".env", false, INI_SCANNER_RAW)["APP_KEY"];')}
-# The PHP app's database, as the URL that Rust and Go read.
+# The database, as the URL that Rust and Go read.
 case ${DB_CONNECTION:-sqlite} in
     sqlite) database="sqlite://$PWD/database/database.sqlite" ;;
     mysql) database="mysql://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_DATABASE" ;;
@@ -16,36 +23,63 @@ case ${DB_CONNECTION:-sqlite} in
 esac
 redis="redis://${REDIS_HOST:-127.0.0.1}:${REDIS_PORT:-6379}"
 driver=${SESSION_DRIVER:-harmony}
-# A companion runs in its own folder. In the app's folder it would read the PHP app's .env,
-# and values such as LOG_CHANNEL=stack stop Rust and Go from starting.
-companion() ( # language port binary-and-arguments
-    language=$1 port=$2; shift 2
-    cd "$app/Modules/.runtime/$language"
+# Each program runs in its own folder. In the PHP app's folder, Rust and Go would read its .env,
+# and values such as LOG_CHANNEL=stack stop them from starting.
+run() ( # language program-and-arguments
+    language=$1; shift
+    case $language in rust) port=8701 ;; go) port=8702 ;; php) port=8703 ;; esac
+    [ "$language" = "$main" ] && port=8700
     previous=$APP_PREVIOUS_KEYS encrypt=${SESSION_ENCRYPT:-false} ids=${HARMONY_USER_IDS:-number} connection=$SESSION_CONNECTION
+    db_connection=${DB_CONNECTION:-sqlite} db_host=$DB_HOST db_port=$DB_PORT db_database=${DB_DATABASE:-$app/database/database.sqlite}
+    db_username=$DB_USERNAME db_password=$DB_PASSWORD redis_host=${REDIS_HOST:-127.0.0.1} redis_port=${REDIS_PORT:-6379}
     # Start clean: Artisan passes the PHP app's own variables to every process it starts.
     # These are exported, not given to a command, because the process list shows commands to everyone.
     for name in $(compgen -e); do case $name in PATH|HOME|TMPDIR) ;; *) unset "$name" ;; esac; done
     export APP_NAME=Harmony APP_ENV=local APP_DEBUG=false APP_KEY=$key APP_URL=http://127.0.0.1:8700
-    export DATABASE_URL=$database REDIS_URL=$redis LOG_CHANNEL=stderr LOG_LEVEL=warn CACHE_STORE=memory QUEUE_CONNECTION=sync
+    export LOG_CHANNEL=stderr LOG_LEVEL=warn QUEUE_CONNECTION=sync BCRYPT_ROUNDS=10
     export SESSION_DRIVER=$driver SESSION_COOKIE=harmony_session SESSION_LIFETIME=120 SESSION_ENCRYPT=$encrypt HARMONY_USER_IDS=$ids
-    export SERVER_HOST=127.0.0.1 SERVER_PORT=$port BCRYPT_ROUNDS=10
     [ -n "$previous" ] && export APP_PREVIOUS_KEYS=$previous
-    [ -n "$connection" ] && export SESSION_CONNECTION=$connection SESSION_DATABASE_URL="sqlite://$app/database/$connection.sqlite"
-    exec "$@"
+    [ -n "$connection" ] && export SESSION_CONNECTION=$connection
+    case $language in
+        php)
+            cd "$app/Modules/.runtime/php"
+            export CACHE_STORE=array REDIS_HOST=$redis_host REDIS_PORT=$redis_port DB_CONNECTION=$db_connection DB_DATABASE=$db_database
+            [ "$db_connection" = sqlite ] || export DB_HOST=$db_host DB_PORT=$db_port DB_USERNAME=$db_username DB_PASSWORD=$db_password
+            [ -n "$connection" ] && export SESSION_DATABASE="$app/database/$connection.sqlite"
+            if [ "$1" = serve ]; then
+                cd public
+                export PHP_CLI_SERVER_WORKERS=4
+                exec php -S 127.0.0.1:$port ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+            fi
+            exec php artisan "$@" ;;
+        *)
+            export DATABASE_URL=$database REDIS_URL=$redis CACHE_STORE=memory SERVER_HOST=127.0.0.1 SERVER_PORT=$port
+            [ -n "$connection" ] && export SESSION_DATABASE_URL="sqlite://$app/database/$connection.sqlite"
+            case $language in
+                rust) cd "$rust_folder"; exec "$rust" "$@" ;;
+                go) cd "$go_folder"; exec "$go_program" "$@" ;;
+            esac ;;
+    esac
 )
 if [ "$1" = exec ]; then
-    case $2 in
-        rust) shift 2; companion rust 8701 "$rust" "$@" ;;
-        go) shift 2; companion go 8702 ./bin/runtime "$@" ;;
-    esac
+    shift; run "$@"
     exit
 fi
 pids=()
-stop() { for p in "${pids[@]}"; do pkill -P "$p" || true; kill "$p" || true; done 2>/dev/null; wait || true; }
+# PHP's server starts workers of its own, which outlive it unless they are stopped too.
+stop_all() { local p; for p in "$@"; do stop_all $(pgrep -P "$p"); kill "$p" || true; done; }
+stop() { stop_all "${pids[@]}" 2>/dev/null; wait || true; }
 trap 'stop; exit' INT TERM
 trap stop EXIT
-companion rust 8701 "$rust" serve & pids+=($!)
-companion go 8702 ./bin/runtime serve & pids+=($!)
-cd public
-PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8700 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php & pids+=($!)
+# "serve.sh alone" leaves the modules in other languages out, for forward.py.
+for language in rust go php; do
+    [ "$language" = "$main" ] && continue
+    [ "$1" = alone ] || { run $language serve & pids+=($!); }
+done
+if [ "$main" = php ]; then
+    cd public
+    PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8700 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php & pids+=($!)
+else
+    run "$main" serve & pids+=($!)
+fi
 wait
