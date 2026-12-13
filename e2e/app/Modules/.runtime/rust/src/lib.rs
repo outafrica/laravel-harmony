@@ -8,6 +8,7 @@ use laravel::{Application, model};
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_config(|config, env| {
+            config.console.prohibit_destructive_commands = env.get("PROHIBIT_DESTRUCTIVE_COMMANDS").unwrap_or(false);
             if let (Some(name), Some(url)) =
                 (config.session.connection.clone(), env.get::<String>("SESSION_DATABASE_URL"))
             {

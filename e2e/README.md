@@ -34,6 +34,24 @@ Name a store to run less, with any options after dashes:
 
 The options are `uuid`, `ulid`, `encrypted` and `connection`.
 
+## Rolling back a module
+
+This branch tries an optional `down` for migrations in Laravel Rust and Laravel Go. It builds the apps with [this version of Laravel Rust](https://github.com/outafrica/rust-framework/tree/prohibit-destructive-commands) and [this version of Laravel Go](https://github.com/outafrica/go-framework/tree/prohibit-destructive-commands), not the released ones.
+
+The [Payments](app/Modules/Payments/database/migrations/2026_12_12_100000_create_payments_table.rs) and [Blog](app/Modules/Blog/blog.go) modules have a `down`. All three languages record their migrations in one `migrations` table. Before the login tests start, [rollback.php](rollback.php) checks for each module that:
+
+- in production, a rollback that no one confirms changes nothing
+- a prohibited `migrate:rollback` or `migrate:fresh` changes nothing, even with `--force`
+- a batch with a migration that has no `down` is not rolled back at all, in the Rust and Go apps
+- a rollback removes the module's table and its record, and leaves the other tables, their rows and the other languages' records as they were
+- `migrate` then runs the migration again
+
+In the PHP app, one command rolls back a module in any language:
+
+```bash
+cd e2e/app && php artisan module:migrate-rollback Payments
+```
+
 ## In a browser
 
 ```bash

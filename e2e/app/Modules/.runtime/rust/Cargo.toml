@@ -17,5 +17,9 @@ laravel-rust = { version = "0.3", default-features = false, features = ["databas
 laravel-harmony = { path = "../../../../../rust", features = ["redis"] }
 module-payments = { path = "../../Payments" }
 
+# Laravel Rust with the optional down.
+[patch.crates-io]
+laravel-rust = { git = "https://github.com/outafrica/rust-framework", branch = "prohibit-destructive-commands" }
+
 [profile.dev]
 debug = false

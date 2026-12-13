@@ -29,13 +29,14 @@ run() ( # language program-and-arguments
     language=$1; shift
     case $language in rust) port=8701 ;; go) port=8702 ;; php) port=8703 ;; esac
     [ "$language" = "$main" ] && port=8700
+    environment=${E2E_ENV:-local} prohibit=${PROHIBIT_DESTRUCTIVE_COMMANDS:-false}
     previous=$APP_PREVIOUS_KEYS encrypt=${SESSION_ENCRYPT:-false} ids=${HARMONY_USER_IDS:-number} connection=$SESSION_CONNECTION
     db_connection=${DB_CONNECTION:-sqlite} db_host=$DB_HOST db_port=$DB_PORT db_database=${DB_DATABASE:-$app/database/database.sqlite}
     db_username=$DB_USERNAME db_password=$DB_PASSWORD redis_host=${REDIS_HOST:-127.0.0.1} redis_port=${REDIS_PORT:-6379}
     # Start clean: Artisan passes the PHP app's own variables to every process it starts.
     # These are exported, not given to a command, because the process list shows commands to everyone.
     for name in $(compgen -e); do case $name in PATH|HOME|TMPDIR) ;; *) unset "$name" ;; esac; done
-    export APP_NAME=Harmony APP_ENV=local APP_DEBUG=false APP_KEY=$key APP_URL=http://127.0.0.1:8700
+    export APP_NAME=Harmony APP_ENV=$environment PROHIBIT_DESTRUCTIVE_COMMANDS=$prohibit APP_DEBUG=false APP_KEY=$key APP_URL=http://127.0.0.1:8700
     export LOG_CHANNEL=stderr LOG_LEVEL=warn QUEUE_CONNECTION=sync BCRYPT_ROUNDS=10
     export SESSION_DRIVER=$driver SESSION_COOKIE=harmony_session SESSION_LIFETIME=120 SESSION_ENCRYPT=$encrypt HARMONY_USER_IDS=$ids
     [ -n "$previous" ] && export APP_PREVIOUS_KEYS=$previous

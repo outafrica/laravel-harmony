@@ -28,6 +28,7 @@ func main() {
 		Packages: []laravel.Package{harmony.New(), blog.New()},
 		Users:    []laravel.UserProvider{harmony.Users()},
 		Configure: func(cfg *config.Config, env *config.Env) {
+			cfg.Database.ProhibitDestructiveCommands = env.Bool("PROHIBIT_DESTRUCTIVE_COMMANDS", false)
 			if name := cfg.Session.Connection; name != "" && cfg.Session.Driver == "harmony" {
 				cfg.Database.Connections = map[string]config.Connection{name: {URL: env.String("SESSION_DATABASE_URL", "")}}
 			}

@@ -34,12 +34,16 @@ func (b *Blog) Register(app *laravel.Registrar) error {
 		route.Put("/blog/name", name)
 		route.Post("/blog/upload", upload)
 	})
-	app.Migrations(db.Migration{Name: "2026_12_12_100001_create_posts_table", Run: func(ctx context.Context) error {
-		return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
-			table.ID()
-			table.String("title")
-		})
-	}})
+	app.Migrations(db.Migration{
+		Name: "2026_12_12_100001_create_posts_table",
+		Run: func(ctx context.Context) error {
+			return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
+				table.ID()
+				table.String("title")
+			})
+		},
+		Down: func(ctx context.Context) error { return schema.Drop(ctx, "posts") },
+	})
 	app.Commands(hello{})
 
 	return nil

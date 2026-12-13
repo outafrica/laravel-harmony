@@ -58,5 +58,6 @@ require (
 
 replace (
 	github.com/outafrica/laravel-harmony/go => ../../go
+	go.laravel.com => github.com/outafrica/go-framework v0.0.0-20261213160710-2be65b5b948f // Laravel Go with the optional Down.
 	modules/blog => ../app/Modules/Blog
 )
