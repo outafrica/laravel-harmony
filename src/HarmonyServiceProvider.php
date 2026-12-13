@@ -4,10 +4,12 @@ namespace LaravelHarmony;
 
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Redis\RedisManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
 use RuntimeException;
 
 class HarmonyServiceProvider extends ServiceProvider
@@ -52,6 +54,10 @@ class HarmonyServiceProvider extends ServiceProvider
                 (int) $config->get('session.lifetime') * 60,
             ));
         });
+
+        if (class_exists(Passport::class) && $this->app['config']->get('auth.guards.web.driver') === 'harmony') {
+            $this->callAfterResolving(Kernel::class, fn (Kernel $kernel) => $kernel->pushMiddleware(CheckPassportCookie::class));
+        }
 
         Auth::extend('harmony', function ($app, $name, array $config) {
             if ($name !== 'web') {

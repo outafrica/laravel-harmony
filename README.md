@@ -62,7 +62,7 @@ Both work on the PHP app's routes with a login made in any of the three language
 
 - **API tokens work on PHP routes only.** Rust and Go treat a visitor with only a token as a guest.
 - **UUID or ULID user IDs** need matching columns in the tables of Sanctum and Passport, as in any Laravel app. The test app has [an example](e2e/app/database/migrations/2026_12_13_000000_create_api_token_tables.php).
-- **If you use Passport's `CreateFreshApiToken`,** read [its known gap](docs/security-testing.md#known-gaps) first.
+- **If you use Passport's `CreateFreshApiToken`,** its cookie works only while the shared session is logged in as the same user. This needs no setup. It costs one look at the session and one at the user for each request that carries the cookie.
 
 ## Go
 

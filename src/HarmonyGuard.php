@@ -120,7 +120,8 @@ class HarmonyGuard extends SessionGuard
         }
     }
 
-    protected function userFromLogin(mixed $login): ?Authenticatable
+    /** The user of a login stored in a session, if its signature matches their current password. */
+    public function userFromLogin(mixed $login): ?Authenticatable
     {
         if (! is_array($login) || ! is_string($login['fingerprint'] ?? null) || ! $this->userIds->accepts($login['id'] ?? null)) {
             return null;

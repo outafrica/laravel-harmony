@@ -51,7 +51,8 @@ The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go
 | Sanctum after a logout in each language, a password change, or a copied cookie | Refused |
 | Sanctum after a second person logs in over the first, in each language | It sees the second person |
 | Using the shared login on the API from another site, or a form without its CSRF token | Refused |
-| Passport's own cookie without the form token, or after a logout with the new page's token | Refused |
+| Passport's own cookie without the form token, without the session, or from a copy made before logout | Refused |
+| Passport's own cookie from a page left open, after a logout in any language, a password change, the session's expiry, or someone else's login | Refused |
 | A Sanctum or Passport token sent to a Rust or Go module | Guest |
 | 30 requests at once on one session, and 30 new visitors at once | All work |
 
@@ -74,7 +75,6 @@ While being written, the PHP test found four mistakes, which are fixed:
 ## Known gaps
 
 - **"Remember me" cookies do not expire on the server.** Laravel Rust and Go 0.3 leave the expiry date out, so only the browser removes an old cookie. A copied one works until the user logs out or changes their password. Their unreleased code adds the date. Once it is released, PHP will refuse cookies without one as well.
-- **Passport's own cookie outlives a logout in Rust or Go.** This only affects apps that use Passport's `CreateFreshApiToken`. A logout in PHP removes that cookie, but Rust and Go do not know it. A page left open from before the logout can keep calling the API as that user until the cookie expires, within `SESSION_LIFETIME` of its last renewal. Until this is closed, log out through PHP or use Sanctum for the app's own pages.
 - **Lost updates:** when two requests save the same session at once, the last one wins. Laravel has the same behaviour today.
 - **Changing a password in PHP** logs out that user's own session too, unless the app uses `Auth::logoutOtherDevices()` or logs them in again.
 - **User IDs of any other kind,** such as custom text, are not supported.

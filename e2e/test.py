@@ -419,8 +419,29 @@ if MAIN == "php":
         seen = api(b, "passport", csrf(b, "php"))
         check(f"login in {lang} gives Passport's cookie, which works with the form token", seen == AMINA, str(seen))
         check(f"login in {lang}: Passport's cookie is refused without the form token", api(b, "passport", API)[0] == 401)
+        # The old form token stands for a page that was left open.
+        open_page = csrf(b, "php"); kept = store("passwords")[0]; store("password", store("passwords")[1])
+        seen = api(b, "passport", open_page)[0]; store("password", kept)
+        check(f"login in {lang}: a changed password ends Passport's cookie", seen == 401, str(seen))
+        b = fresh(); b.login(lang); open_page = csrf(b, "php"); b.login(lang, "brian"); seen = api(b, "passport", open_page)[0]
+        check(f"login in {lang}: a page left open can't go on as Amina after Brian's login", seen == 401, str(seen))
+        b = fresh(); b.login(lang); open_page = csrf(b, "php"); store("expire"); seen = api(b, "passport", open_page)[0]
+        check(f"login in {lang}: Passport's cookie ends with the session", seen == 401, str(seen))
+        b = fresh(); b.login(lang); open_page = csrf(b, "php"); alone = Browser().set("laravel_token", b.cookie("laravel_token"))
+        check(f"login in {lang}: Passport's cookie is useless without the session", api(alone, "passport", open_page)[0] == 401)
+        broken = [api(alone.set(*cookie), "passport", open_page)[0] for cookie in
+                  (("harmony_session", "x"), ("harmony_session", store("cookie", ["harmony_session", "../x"])), ("harmony_session", b.cookie()), ("laravel_token", "x"), ("laravel_token", store("cookie", ["laravel_token", "a.b.c"])))]
+        check(f"login in {lang}: damaged cookies are refused and crash nothing", broken == [401, 401, 200, 401, 401], str(broken))
+        check(f"login in {lang}: and still works with it", api(b, "passport", open_page) == AMINA)
         for out in PAGES:
-            b = fresh(); b.login(lang); b.page("php"); b.post(out, "logout")
+            b = fresh(); b.login(lang); open_page = csrf(b, "php"); copy = {n: b.cookie(n) for n in ("harmony_session", "laravel_token")}; b.post(out, "logout")
+            seen = api(b, "passport", open_page)[0]
+            check(f"login in {lang}, logout in {out}: a page left open can't use Passport's cookie", seen == 401, str(seen))
+            thief = Browser()
+            for name, value in copy.items():
+                thief.set(name, value)
+            seen = api(thief, "passport", open_page)[0]
+            check(f"login in {lang}, logout in {out}: copied cookies are useless", seen == 401, str(seen))
             seen = api(b, "passport", csrf(b, out))[0]
             check(f"login in {lang}, logout in {out}: Passport's cookie no longer works", seen == 401, str(seen))
             b.login(out, "brian"); seen = api(b, "passport", csrf(b, "php"))
