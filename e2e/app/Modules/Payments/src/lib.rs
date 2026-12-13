@@ -6,9 +6,11 @@ use laravel::console::{Console, command};
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 use laravel::hash::Password;
+use laravel::http::{Method, UploadedFile};
 use laravel::view::Html;
 use laravel::prelude::*;
 use laravel::session::Session;
+use sha2::{Digest, Sha256};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -24,6 +26,8 @@ impl ServiceProvider for PaymentsServiceProvider {
             route.post("/payments/logout", logout);
             route.post("/payments/note", note);
             route.get("/payments/slow", slow);
+            route.put("/payments/name", name);
+            route.post("/payments/upload", upload);
         });
     }
 }
@@ -76,6 +80,31 @@ pub async fn slow(session: Session) -> String {
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     session.put("slow", true);
     "slow".to_owned()
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct Name {
+    #[validate(required)]
+    name: String,
+}
+
+pub async fn name(method: Method, form: Valid<Name>) -> String {
+    format!("{method} {}", form.name)
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct Upload {
+    #[validate(required)]
+    name: String,
+    #[validate(required)]
+    file: UploadedFile,
+}
+
+pub async fn upload(form: Valid<Upload>) -> laravel::Result<String> {
+    let hash: String = Sha256::digest(form.file.bytes().await?).iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(format!("{} {} {hash}", form.name, form.file.client_name()))
 }
 
 /// Print a greeting from the Payments module.

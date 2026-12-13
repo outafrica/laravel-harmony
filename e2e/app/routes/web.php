@@ -41,3 +41,5 @@ Route::get('/slow', function (Request $request) {
 
     return 'slow';
 });
+Route::put('/name', fn (Request $request) => $request->method().' '.$request->input('name'));
+Route::post('/upload', fn (Request $request) => $request->input('name').' '.$request->file('file')->getClientOriginalName().' '.hash_file('sha256', $request->file('file')->path()));

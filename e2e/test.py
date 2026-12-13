@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """End-to-end checks through one root address, as a browser sees it. Start serve.sh first."""
-import hashlib, http.cookiejar, json, pathlib, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import hashlib, http.cookiejar, json, os, pathlib, re, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = "http://127.0.0.1:8700"
-PAGES = {"php": "/", "rust": "/payments", "go": "/blog"}
-POST = {"php": "", "rust": "/payments", "go": "/blog"}
+MAIN = os.environ.get("MAIN", "php")
+# The PHP app's own pages stand for PHP in it. The Rust and Go apps hold a PHP module instead.
+POST = {"php": "" if MAIN == "php" else "/shop", "rust": "/payments", "go": "/blog"}
+PAGES = {lang: path or "/" for lang, path in POST.items()}
 failed = []
 
 
@@ -24,10 +26,10 @@ class Browser:
         self.jar = http.cookiejar.CookieJar()
         self.open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar), Stay).open
 
-    def send(self, path, form=None, headers={}):
-        data = urllib.parse.urlencode(form).encode() if form is not None else None
+    def send(self, path, form=None, headers={}, raw=None, method=None):
+        data = urllib.parse.urlencode(form).encode() if form is not None else raw
         try:
-            r = self.open(urllib.request.Request(ROOT + path, data, {"Accept": "text/html", **headers}))
+            r = self.open(urllib.request.Request(ROOT + path, data, {"Accept": "text/html", **headers}, method=method))
         except urllib.error.HTTPError as e:
             r = e
         return r.status if hasattr(r, "status") else r.code, r.read().decode(), r.headers
@@ -83,7 +85,7 @@ def fresh():
 
 
 database, driver, user_ids, encrypted, connection, version = store("info")
-print(f"== {database} {version}, {driver}, {user_ids} IDs{', encrypted' if encrypted else ''}{f', connection {connection}' if connection else ''}")
+print(f"== {MAIN} app, {database} {version}, {driver}, {user_ids} IDs{', encrypted' if encrypted else ''}{f', connection {connection}' if connection else ''}")
 amina, brian = (u["id"] for u in store("users"))
 
 print("== each module renders its own pages on the root address")
@@ -92,6 +94,13 @@ for lang, text in {"php": "Rendered by PHP", "rust": "Rendered by Rust", "go": "
     p = b.page(lang)
     check(f"{PAGES[lang]} is rendered by {lang}", p["code"] == 200 and text in p["body"], str(p))
 check("all three share one session", len(store("sessions")) == 1, str(store("sessions")))
+
+if MAIN != "php":
+    for lang in PAGES:
+        b = fresh(); b.login(lang); _, body, _ = b.send("/")
+        check(f"the {MAIN} app's own page sees a login in {lang}", f"Main app in {MAIN.title()}" in body and "amina@example.test" in body, body)
+        b.post(lang, "logout"); _, body, _ = b.send("/")
+        check(f"the {MAIN} app's own page sees a logout in {lang}", "<p id=user>guest</p>" in body, body)
 
 print("== a login in any language counts in all of them")
 for lang in PAGES:
@@ -212,6 +221,63 @@ for lang in PAGES:
         b = fresh(); b.login("php"); store("payload", bad)
         p = b.page(lang)
         check(f"{lang}: wrong types in {bad} don't crash the page", p["code"] == 200 and p["user"] == "guest", str(p["code"]))
+
+print("== requests reach a module unchanged")
+
+
+def multipart(fields, file_name, content):
+    line = "b0undary"
+    parts = [f'--{line}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()]
+    parts.append(f'--{line}\r\nContent-Disposition: form-data; name="file"; filename="{file_name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + content + b"\r\n")
+    return b"".join(parts) + f"--{line}--\r\n".encode(), f"multipart/form-data; boundary={line}"
+
+
+for lang in PAGES:
+    b = fresh(); token = b.page(lang)["token"]
+    s, body, _ = b.send(f"{POST[lang]}/name", {"_token": token, "_method": "PUT", "name": "Amina & Søn = 100%"})
+    check(f"{lang}: a form can send PUT, and its text arrives intact", (s, body) == (200, "PUT Amina & Søn = 100%"), f"{s} {body[:200]}")
+    s, body, _ = b.send(f"{POST[lang]}/name?name=%2Fa%252Fb&x=1&x=2", {"_token": token, "_method": "PUT", "name": "b"})
+    check(f"{lang}: a form with a query string arrives", s == 200 and body.startswith("PUT "), f"{s} {body[:200]}")
+    for size in (0, 1_500_000):
+        content = os.urandom(size)
+        data, kind = multipart({"_token": token, "name": "Søn"}, "photo é.bin", content)
+        s, body, _ = b.send(f"{POST[lang]}/upload", headers={"Content-Type": kind}, raw=data)
+        want = f"Søn photo é.bin {hashlib.sha256(content).hexdigest()}"
+        check(f"{lang}: an upload of {size:,} bytes arrives intact", (s, body) == (200, want), f"{s} {body[:200]}")
+    s, body, h = b.send(PAGES[lang])
+    repeated = sorted({k for k in h.keys() if k.lower() != "set-cookie" and len(h.get_all(k)) > 1})
+    check(f"{lang}: no response header is sent twice", not repeated, str([(k, h.get_all(k)) for k in repeated]))
+    s, body, h = b.send(PAGES[lang], method="HEAD")
+    check(f"{lang}: HEAD answers without a body", s == 200 and body == "", f"{s} {body[:80]}")
+    s, body, _ = b.send(f"{POST[lang]}/missing")
+    check(f"{lang}: an unknown page is a 404", s == 404, str(s))
+
+
+
+def raw_request(*lines, body=b""):
+    """Sends exactly these lines, which urllib would correct, and returns the status and headers."""
+    with socket.create_connection(("127.0.0.1", 8700), 10) as s:
+        s.sendall("\r\n".join([*lines, "Connection: close" if not any(l.startswith("Connection") for l in lines) else "X-Nothing: 1", "", ""]).encode() + body)
+        s.settimeout(10); answer = b""
+        while b"\r\n\r\n" not in answer:
+            part = s.recv(65536)
+            if not part:
+                break
+            answer += part
+    head = answer.split(b"\r\n\r\n")[0].decode("latin-1")
+    return int(head.split()[1]) if head else 0, head
+
+
+print("== attacks on the step that passes requests on")
+for lang in PAGES:
+    # Two lengths for one body is how a second request is hidden inside a first one.
+    b = fresh(); s, head = raw_request(f"POST {POST[lang]}/note HTTP/1.1", "Host: 127.0.0.1:8700", "Content-Length: 5", "Transfer-Encoding: chunked", "Content-Type: text/plain",
+                                       body=b"0\r\n\r\nGET /hidden HTTP/1.1\r\nHost: x\r\n\r\n")
+    check(f"{lang}: a body with two lengths is refused or read as one request", s in (0, 400, 403, 405, 411, 413, 419, 501), str(s))
+    b = fresh(); token = b.page(lang)["token"]; form = urllib.parse.urlencode({"_token": token, "name": "chunked"}).encode()
+    s, head = raw_request(f"PUT {POST[lang]}/name HTTP/1.1", "Host: 127.0.0.1:8700", f"Cookie: harmony_session={b.cookie()}", "Transfer-Encoding: chunked",
+                          "Content-Type: application/x-www-form-urlencoded", body=f"{len(form):x}\r\n".encode() + form + b"\r\n0\r\n\r\n")
+    check(f"{lang}: a form sent in pieces arrives", s == 200, str(s))
 
 if encrypted:
     print("== encrypted sessions")

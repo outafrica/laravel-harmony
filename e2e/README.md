@@ -1,8 +1,18 @@
 # Tests with PHP, Rust and Go together
 
-A PHP app with a Rust module at `/payments` and a Go module at `/blog`. The tests log in with one language and continue in the others, then try to break in. The app is for testing only: its users and passwords are public.
+Three small apps that hold the same modules:
 
-You need PHP 8.4, Composer, Go 1.27, Rust 1.99 or later, and Python 3. Ports 8700 to 8702 must be free.
+| App | Its language's module, built in | Modules it passes requests on to |
+| --- | --- | --- |
+| Laravel PHP, in `app` | None, its own pages are PHP | Rust at `/payments`, Go at `/blog` |
+| Laravel Rust, in `rust-app` | Rust at `/payments` | Go at `/blog`, PHP at `/shop` |
+| Laravel Go, in `go-app` | Go at `/blog` | Rust at `/payments`, PHP at `/shop` |
+
+The modules are in `app/Modules`, and no module changes between apps. A module in another language runs in a small server beside the app, from `app/Modules/.runtime`.
+
+The tests log in with one language and continue in the others, then try to break in. The apps are for testing only: their users and passwords are public.
+
+You need PHP 8.4, Composer, Go 1.27, Rust 1.99 or later, and Python 3. Ports 8700 to 8703 must be free.
 
 ## On every store
 
@@ -10,7 +20,13 @@ You need PHP 8.4, Composer, Go 1.27, Rust 1.99 or later, and Python 3. Ports 870
 ./e2e/databases.sh
 ```
 
-This starts its own empty MySQL, PostgreSQL and Redis servers and removes them afterwards, so their programs must be installed. The full set takes about ten minutes. Name one to run less, with any options after dashes:
+This starts its own empty MySQL, PostgreSQL and Redis servers and removes them afterwards, so their programs must be installed. The full set takes about ten minutes for each app. Choose the app with `MAIN`, which is `php` unless you set it:
+
+```bash
+MAIN=rust ./e2e/databases.sh
+```
+
+Name a store to run less, with any options after dashes:
 
 ```bash
 ./e2e/databases.sh mysql-uuid-encrypted
@@ -28,4 +44,4 @@ The options are `uuid`, `ulid`, `encrypted` and `connection`.
 ./e2e/serve.sh
 ```
 
-Then open http://127.0.0.1:8700. Running `setup.sh` again resets the database.
+Then open http://127.0.0.1:8700. For the Rust or Go app, put `MAIN=rust` or `MAIN=go` before both commands. Running `setup.sh` again resets the database.

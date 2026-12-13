@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "harmony/e2e",
     "type": "project",
-    "description": "A PHP app with a Rust and a Go module, for testing Laravel Harmony",
+    "description": "A PHP app with Rust and Go modules, for testing Laravel Harmony",
     "license": "MIT",
     "require": {
         "php": "^8.3",
