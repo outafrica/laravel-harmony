@@ -4,8 +4,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
+use Laravel\Passport\Http\Middleware\CreateFreshApiToken;
 
-Route::get('/', fn () => view('shop::index'));
+Route::get('/', fn () => view('shop::index'))->middleware(CreateFreshApiToken::class);
+Route::get('/login', fn () => view('shop::index'))->name('login');
 
 Route::post('/login', function (Request $request) {
     $valid = $request->validate(['email' => 'required|email', 'password' => 'required']);
@@ -25,6 +27,11 @@ Route::post('/logout', function (Request $request) {
 });
 Route::post('/logout-others', function (Request $request) {
     Auth::logoutOtherDevices($request->input('password'));
+
+    return redirect('/shop');
+});
+Route::post('/password', function (Request $request) {
+    $request->user()->update(['password' => $request->input('password')]);
 
     return redirect('/shop');
 });

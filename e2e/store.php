@@ -9,6 +9,7 @@ use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\ClientRepository;
+use Laravel\Sanctum\PersonalAccessToken;
 use LaravelHarmony\RedisSessionHandler;
 
 chdir(__DIR__.'/app');
@@ -47,6 +48,7 @@ while ($line = fgets(STDIN)) {
         'payload' => $save($encrypted ? Crypt::encryptString($value) : $value),
         'raw' => $save($value),
         'cookie' => Crypt::encryptString(CookieValuePrefix::create($value[0], Crypt::getKey()).$value[1]),
+        'read cookie' => CookieValuePrefix::remove(Crypt::decryptString(urldecode($value))),
         'fingerprint' => hash_hmac('sha256', DB::table('users')->where('email', $value)->value('password'), Crypt::getKey()),
         'users' => DB::table('users')->orderBy('email')->get(['id', 'remember_token'])->map(fn ($user) => ['id' => (string) $user->id, 'token' => $user->remember_token]),
         'expire' => $redis
@@ -54,9 +56,24 @@ while ($line = fgets(STDIN)) {
             : $table()->decrement('last_activity', 7300),
         'passwords' => DB::table('users')->orderBy('email')->pluck('password'),
         'password' => DB::table('users')->where('email', 'amina@example.test')->update(['password' => $value]),
-        'token' => User::where('email', $value)->sole()->createToken('phone')->plainTextToken,
+        // [email, abilities, changes to the stored token]
+        'token' => (function () use ($value) {
+            $token = User::where('email', $value[0])->sole()->createToken('phone', $value[1]);
+            DB::table('personal_access_tokens')->where('id', $token->accessToken->id)->update($value[2] ?: ['name' => 'phone']);
+
+            return $token->plainTextToken;
+        })(),
+        'used' => ($at = PersonalAccessToken::findToken($value)->last_used_at) ? abs($at->diffInSeconds(now())) : null, // Seconds ago
+        'date' => now()->addMinutes($value)->toDateTimeString(),
+        'update' => DB::table($value[0])->where('id', $value[1])->update($value[2]),
+        'public key' => file_get_contents(storage_path('oauth-public.key')),
+        'machine' => (function () {
+            $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Machine');
+
+            return [$client->getKey(), $client->plainSecret];
+        })(),
         'client' => app(ClientRepository::class)->createAuthorizationCodeGrantClient('Phone', [$value], confidential: false)->getKey(),
-        'info' => [config('database.default'), config('session.driver'), config('harmony.user_ids'), $encrypted, config('session.connection'), DB::connection()->getServerVersion()],
+        'info' => [config('database.default'), config('session.driver'), config('harmony.user_ids'), $encrypted, config('session.connection'), DB::connection()->getServerVersion(), trim(config('app.timezone').' '.config('harmony.database_timezone'))],
     };
     echo json_encode($answer), "\n";
 }

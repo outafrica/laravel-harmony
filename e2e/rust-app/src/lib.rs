@@ -9,8 +9,8 @@ use laravel::db::{seeder, values};
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::TrustHosts;
 use laravel::view::Html;
-use laravel::{Application, db, hash, model};
-use laravel_harmony::{HarmonyServiceProvider, HostUser};
+use laravel::{Application, db, hash};
+use laravel_harmony::{HarmonyServiceProvider, HostUser, HostUsers};
 
 use crate::forward::ForwardToModules;
 
@@ -31,7 +31,7 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(module_payments::PaymentsServiceProvider);
         })
         .with_auth(|auth, _| {
-            auth.session::<model::Users<HostUser>>();
+            auth.session::<HostUsers>();
         })
         .with_routing(|routing, _| {
             routing.web(|route| {

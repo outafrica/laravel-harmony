@@ -5,11 +5,14 @@ namespace LaravelHarmony;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Redis\RedisManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Passport;
+use Laravel\Sanctum\Sanctum;
 use RuntimeException;
 
 class HarmonyServiceProvider extends ServiceProvider
@@ -24,8 +27,13 @@ class HarmonyServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->publishes([__DIR__.'/../config/harmony.php' => config_path('harmony.php')], 'harmony-config');
 
+        if ($this->app->runningInConsole()) {
+            $this->commands(CheckCommand::class);
+        }
+
         // Laravel points $this at its own manager inside these callbacks.
         $checkedConfig = $this->checkedConfig(...);
+        $checkTokenDates = $this->checkTokenDates(...);
         $ready = fn ($app, SessionHandler $handler) => $app['config']->get('session.encrypt')
             ? $handler->encryptWith($app['encrypter'])
             : $handler;
@@ -55,11 +63,34 @@ class HarmonyServiceProvider extends ServiceProvider
             ));
         });
 
-        if (class_exists(Passport::class) && $this->app['config']->get('auth.guards.web.driver') === 'harmony') {
+        $isUsed = $this->app['config']->get('auth.guards.web.driver') === 'harmony';
+        if ($isUsed) {
+            Auth::provider('eloquent', AllowedUsers::provider(...));
+        }
+        if ($isUsed && class_exists(Sanctum::class)) {
+            // After the app's own providers, so that this keeps their rule instead of losing to it.
+            $this->app->booted(function () {
+                if (! Sanctum::$accessTokenAuthenticationCallback instanceof AllowedTokens) {
+                    Sanctum::authenticateAccessTokensUsing(new AllowedTokens(Sanctum::$accessTokenAuthenticationCallback));
+                }
+            });
+        }
+
+        if ($isUsed && class_exists(Passport::class)) {
             $this->callAfterResolving(Kernel::class, fn (Kernel $kernel) => $kernel->pushMiddleware(CheckPassportCookie::class));
         }
 
-        Auth::extend('harmony', function ($app, $name, array $config) {
+        $users = $this->app['config']->get('auth.guards.web.provider');
+        if ($model = $this->app['config']->get("auth.providers.{$users}.model")) {
+            $this->app['events']->listen("eloquent.updated: {$model}", function (Model $user) {
+                if (Auth::hasResolvedGuards() && $user->wasChanged($user->getAuthPasswordName())
+                    && ($guard = Auth::guard('web')) instanceof HarmonyGuard) {
+                    $guard->passwordChanged($user);
+                }
+            });
+        }
+
+        Auth::extend('harmony', function ($app, $name, array $config) use ($checkTokenDates) {
             if ($name !== 'web') {
                 throw new RuntimeException('Only the "web" guard can be shared, because Rust and Go have one session guard.');
             }
@@ -71,6 +102,12 @@ class HarmonyServiceProvider extends ServiceProvider
                 && ($provider->createModel()->getKeyType() === 'int') !== ($userIds === UserIds::Number)) {
                 throw new RuntimeException("HARMONY_USER_IDS is \"{$userIds->value}\", which does not match the ID of {$provider->getModel()}.");
             }
+
+            if (AllowedUsers::view() && ! ($provider instanceof EloquentUserProvider && $provider->getQueryCallback())) {
+                throw new RuntimeException('HARMONY_ALLOWED_USERS only works with Laravel\'s "eloquent" user provider.');
+            }
+
+            $checkTokenDates($app['config']);
 
             $guard = new HarmonyGuard(
                 $name,
@@ -91,6 +128,25 @@ class HarmonyServiceProvider extends ServiceProvider
 
             return $guard;
         });
+    }
+
+    /** Rust and Go need these settings to read the dates of Sanctum's tokens. */
+    protected function checkTokenDates(Repository $config): void
+    {
+        if (! class_exists(Sanctum::class)) {
+            return;
+        }
+        $timezone = $config->get('app.timezone');
+        if ($config->get('harmony.timezone') !== $timezone) {
+            throw new RuntimeException("Set HARMONY_TIMEZONE to \"{$timezone}\" in every app, the same as app.timezone. Without it, Rust and Go would misread when Sanctum's tokens expire.");
+        }
+        $connection = (new Sanctum::$personalAccessTokenModel)->getConnection();
+        $timezone = $connection->getConfig('timezone');
+        if ($connection instanceof MySqlConnection && $config->get('harmony.database_timezone') !== $timezone) {
+            throw new RuntimeException($timezone === null
+                ? 'Remove HARMONY_DATABASE_TIMEZONE, because the database connection has no "timezone" option.'
+                : "Set HARMONY_DATABASE_TIMEZONE to \"{$timezone}\" in every app, the same as the \"timezone\" of the database connection.");
+        }
     }
 
     protected function checkedConfig($app): Repository

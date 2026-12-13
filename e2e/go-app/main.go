@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"html"
 	"os"
@@ -59,7 +60,7 @@ func home(r *web.Request) *web.Response {
 }
 
 func createUsersTable(ctx context.Context) error {
-	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "users", func(table *schema.Blueprint) {
 		switch os.Getenv("HARMONY_USER_IDS") {
 		case "uuid":
 			table.UUID("id").Primary()
@@ -67,6 +68,8 @@ func createUsersTable(ctx context.Context) error {
 			table.ULID("id").Primary()
 		default:
 			table.ID()
+			table.SoftDeletes() // So the tests run both with and without this column.
+			table.Timestamp("banned_at").Nullable()
 		}
 		table.String("name")
 		table.String("email").Unique()
@@ -74,6 +77,16 @@ func createUsersTable(ctx context.Context) error {
 		table.RememberToken()
 		table.Timestamps()
 	})
+	if ids := os.Getenv("HARMONY_USER_IDS"); err != nil || ids == "uuid" || ids == "ulid" {
+		return err
+	}
+	view := cmp.Or(os.Getenv("HARMONY_ALLOWED_USERS"), "harmony_allowed_users")
+	if _, err := db.Exec(ctx, "drop view if exists "+view); err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, "create view "+view+" as select id from users where banned_at is null")
+
+	return err
 }
 
 // seedUsers adds the users that the tests log in as.

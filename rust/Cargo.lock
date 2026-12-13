@@ -1524,9 +1524,14 @@ dependencies = [
 name = "laravel-harmony"
 version = "0.1.0"
 dependencies = [
+ "base64",
+ "cookie",
+ "http",
  "laravel-rust",
+ "ring",
  "serde",
  "serde_json",
+ "subtle",
 ]
 
 [[package]]

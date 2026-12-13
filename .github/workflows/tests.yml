@@ -119,9 +119,9 @@ jobs:
         main: [php, rust, go]
         store: [SQLite, MySQL, PostgreSQL, Redis]
         include:
-          - { store: SQLite, runs: sqlite sqlite-ulid-encrypted sqlite-connection }
-          - { store: MySQL, runs: mysql mysql-uuid-encrypted mysql-ulid }
-          - { store: PostgreSQL, runs: pgsql pgsql-uuid-encrypted pgsql-ulid }
+          - { store: SQLite, runs: sqlite sqlite-ulid-encrypted sqlite-connection-newyork }
+          - { store: MySQL, runs: mysql mysql-uuid-encrypted-offset mysql-ulid-nairobi-offset }
+          - { store: PostgreSQL, runs: pgsql pgsql-uuid-encrypted-newyork pgsql-ulid-nairobi }
           - { store: Redis, runs: redis redis-uuid-encrypted }
     services:
       mysql:

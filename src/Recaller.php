@@ -5,10 +5,8 @@ namespace LaravelHarmony;
 use Illuminate\Auth\Recaller as BaseRecaller;
 
 /**
- * The "remember me" cookie as Laravel Rust and Go write it, in JSON.
- *
- * Their 0.3 releases leave out "expires", and their next releases require it. Once this package
- * needs those, refuse a cookie without it here too.
+ * The "remember me" cookie as Laravel Rust and Go write it, in JSON. Their 0.3 releases leave out
+ * "expires", so this package's middleware adds it in both.
  */
 class Recaller extends BaseRecaller
 {
@@ -41,6 +39,6 @@ class Recaller extends BaseRecaller
         return $this->userIds->accepts($data['id'] ?? null)
             && is_string($data['token'] ?? null) && $data['token'] !== ''
             && is_string($data['fingerprint'] ?? null)
-            && (! array_key_exists('expires', $data) || (is_int($data['expires']) && $data['expires'] > time()));
+            && is_int($data['expires'] ?? null) && $data['expires'] > time();
     }
 }

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs test.py on every store: ./databases.sh, or name some: ./databases.sh mysql redis
-# Add options to a name with dashes: uuid, ulid, encrypted, connection. For example: pgsql-uuid-encrypted
+# Add options to a name with dashes: uuid, ulid, encrypted, connection, nairobi, newyork, offset. For example: pgsql-uuid-encrypted
 # MAIN=rust or MAIN=go tests the Laravel Rust or Laravel Go app instead of the PHP one.
 # Starts its own empty MySQL, PostgreSQL and Redis servers and removes them afterwards.
 # It never connects to a server that was already running, unless SERVERS=running says they are there
@@ -24,7 +24,7 @@ start_mysql() {
     [ "$SERVERS" = running ] && { wait_for 33306; return; }
     must_be_free 33306
     "$mysql/mysqld" --no-defaults --initialize-insecure --datadir="$data/mysql" 2> "$data/mysql.log" || { cat "$data/mysql.log"; exit 1; }
-    "$mysql/mysqld" --no-defaults --datadir="$data/mysql" --bind-address=127.0.0.1 --port=33306 --mysqlx=OFF --socket="$data/mysql.sock" 2>> "$data/mysql.log" & servers+=($!)
+    "$mysql/mysqld" --no-defaults --datadir="$data/mysql" --default-time-zone=-08:00 --bind-address=127.0.0.1 --port=33306 --mysqlx=OFF --socket="$data/mysql.sock" 2>> "$data/mysql.log" & servers+=($!)
     wait_for 33306
     "$mysql/mysql" --no-defaults -uroot -S "$data/mysql.sock" -e "create database harmony; create user harmony@'127.0.0.1' identified by 'harmony'; grant all on harmony.* to harmony@'127.0.0.1'"
 }
@@ -59,7 +59,7 @@ must_be_free $ports
 ./setup.sh > "$data/setup.txt" 2>&1 || { tail -30 "$data/setup.txt"; exit 1; }
 ./forward.py > "$data/forward.txt" 2>&1 || result=1
 head -1 "$data/forward.txt"; grep -v '^ok\|^==\|^$\|^all passed\|failed$' "$data/forward.txt"; grep -c '^ok' "$data/forward.txt" | sed 's/$/ checks passed/'
-everything="sqlite mysql pgsql redis sqlite-ulid-encrypted mysql-uuid-encrypted pgsql-uuid-encrypted redis-uuid-encrypted mysql-ulid pgsql-ulid sqlite-connection"
+everything="sqlite mysql pgsql redis sqlite-ulid-encrypted mysql-uuid-encrypted-offset pgsql-uuid-encrypted-newyork redis-uuid-encrypted mysql-ulid-nairobi-offset pgsql-ulid-nairobi sqlite-connection-newyork"
 started=" "
 for name in "${@:-$everything}"; do for run in $name; do
     store=${run%%-*}
@@ -71,8 +71,11 @@ for name in "${@:-$everything}"; do for run in $name; do
             pgsql) export DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=35432 DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
             redis) export SESSION_DRIVER=harmony-redis REDIS_HOST=127.0.0.1 REDIS_PORT=36379 ;;
         esac
-        case $run in *-uuid*) export HARMONY_USER_IDS=uuid ;; *-ulid*) export HARMONY_USER_IDS=ulid ;; *) export HARMONY_USER_IDS=number ;; esac
+        case $run in *-uuid*) export HARMONY_USER_IDS=uuid ;; *-ulid*) export HARMONY_USER_IDS=ulid ;; *) export HARMONY_USER_IDS=number HARMONY_ALLOWED_USERS=harmony_allowed_users ;; esac
         case $run in *-encrypted*) export SESSION_ENCRYPT=true ;; *) export SESSION_ENCRYPT=false ;; esac
+        case $run in *-nairobi*) export HARMONY_TIMEZONE=Africa/Nairobi ;; *-newyork*) export HARMONY_TIMEZONE=America/New_York ;; esac
+        case $run in *-offset*) export HARMONY_DATABASE_TIMEZONE=+05:30 ;; esac
+        [ $run = redis ] && export HARMONY_ALLOWED_USERS=people_allowed_in # Another name than the standard one
         case $run in *-connection*) export SESSION_CONNECTION=sessions ;; esac
         export APP_KEY="base64:$(openssl rand -base64 32)"
         export -p > "$data/env"
@@ -91,6 +94,9 @@ for name in "${@:-$everything}"; do for run in $name; do
     with_settings ./setup.sh > "$data/setup.txt" 2>&1 || { echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"; exit 1; }
     : > "$data/serve.log"; start_site
     with_settings ./test.py > "$data/$run.txt" 2>&1 || result=1
+    if [ "$MAIN" = php ]; then check="php app/artisan"; else check="./serve.sh exec php"; fi
+    if with_settings $check harmony:check > "$data/check.txt" 2>&1; then echo "ok    harmony:check" >> "$data/$run.txt"
+    else echo "FAIL  harmony:check: $(tr -s '\n ' ' ' < "$data/check.txt")" >> "$data/$run.txt"; result=1; fi
 
     # Change APP_KEY, first keeping the old key and then forgetting it.
     with_settings ./keys.py before "$data/cookies" > /dev/null || result=1

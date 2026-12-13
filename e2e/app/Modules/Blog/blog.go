@@ -34,6 +34,12 @@ func (b *Blog) Register(app *laravel.Registrar) error {
 		route.Put("/blog/name", name)
 		route.Post("/blog/upload", upload)
 	})
+	app.API(func(route *routing.Router, _ *config.Config) {
+		route.Middleware(auth.Via(harmony.Sanctum())).Get("/blog/sanctum", email)
+		route.Middleware(auth.Via(harmony.Sanctum("read", "write"))).Get("/blog/sanctum/write", email)
+		route.Middleware(auth.Via(harmony.Passport())).Get("/blog/passport", email)
+		route.Middleware(auth.Via(harmony.Passport("read", "write"))).Get("/blog/passport/write", email)
+	})
 	app.Migrations(db.Migration{Name: "2026_12_12_100001_create_posts_table", Run: func(ctx context.Context) error {
 		return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
 			table.ID()
@@ -69,6 +75,10 @@ func show(r *web.Request) *web.Response {
 		"<p id=user>" + html.EscapeString(email) + "</p><p id=note>" + html.EscapeString(note) +
 		"</p><p id=status>" + html.EscapeString(status) + "</p><p id=error>" + html.EscapeString(message) + "</p><form><input type=\"hidden\" name=\"_token\" value=\"" +
 		html.EscapeString(r.Session().Token()) + "\"></form><a href=/>Home</a>")
+}
+
+func email(r *web.Request) *web.Response {
+	return web.Text(auth.User[harmony.HostUser](r).Email)
 }
 
 type credentials struct {

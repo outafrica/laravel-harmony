@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -23,7 +24,16 @@ return new class extends Migration
             $table->string('password');
             $table->rememberToken();
             $table->timestamps();
+            if (config('harmony.user_ids') === 'number') {
+                $table->softDeletes(); // So the tests run both with and without this column.
+                $table->timestamp('banned_at')->nullable();
+            }
         });
+        if (config('harmony.user_ids') === 'number') {
+            $view = config('harmony.allowed_users');
+            DB::statement("drop view if exists {$view}");
+            DB::statement("create view {$view} as select id from users where banned_at is null");
+        }
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();

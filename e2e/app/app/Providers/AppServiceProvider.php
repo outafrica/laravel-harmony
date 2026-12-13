@@ -20,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Passport::tokensCan(['read' => 'Read', 'write' => 'Write']);
         Passport::authorizationView(fn (array $request) => response()->json(['auth_token' => $request['authToken'], '_token' => csrf_token()]));
     }
 }
