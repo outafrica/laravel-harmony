@@ -1,14 +1,23 @@
 #!/usr/bin/env php
 <?php
 
-// Rolls back the Rust and Go modules' migrations and checks what is left. Run it after setup.sh, or let
-// databases.sh run it. Set MAIN to rust or go for those apps. It leaves every migration run again, with
-// the modules' tables empty.
+// Rolls modules back by name and checks what is left. Run it after setup.sh, or let databases.sh run
+// it. Set MAIN to rust or go for those apps. It leaves every migration run again, with the modules'
+// tables empty.
 
 $main = getenv('MAIN') ?: 'php';
+
+// Two modules for each language. The second one's migrations ran before and after the first one's, in
+// the same batch.
 $modules = [
-    'rust' => ['Payments', 'payments', '2026_12_12_100000_create_payments_table', ['reference' => 'INV-1']],
-    'go' => ['Blog', 'posts', '2026_12_12_100001_create_posts_table', ['title' => 'Hello']],
+    'rust' => [
+        ['Payments', 'payments', '2026_12_12_100000_create_payments_table', "insert into payments (reference) values ('INV-1')"],
+        ['Refunds', ['2026_12_12_090000_create_refunds_table' => 'refunds', '2026_12_12_110000_create_refund_notes_table' => 'refund_notes']],
+    ],
+    'go' => [
+        ['Blog', 'posts', '2026_12_12_100001_create_posts_table', "insert into posts (title) values ('Hello')"],
+        ['Comments', ['2026_12_12_090001_create_comments_table' => 'comments', '2026_12_12_110001_create_comment_votes_table' => 'comment_votes']],
+    ],
 ];
 $failed = 0;
 
@@ -31,7 +40,7 @@ function state(): array
 {
     global $db;
     $tables = [];
-    foreach (['users', 'harmony_sessions', 'payments', 'posts', 'products'] as $table) {
+    foreach (['users', 'harmony_sessions', 'payments', 'refunds', 'refund_notes', 'posts', 'comments', 'comment_votes', 'products'] as $table) {
         try {
             $tables[$table] = (int) $db->query("select count(*) from $table")->fetchColumn();
         } catch (PDOException) {
@@ -42,57 +51,102 @@ function state(): array
     return [$tables, $db->query('select migration, batch from migrations order by migration')->fetchAll(PDO::FETCH_KEY_PAIR)];
 }
 
-// Runs a companion's command, with no one there to answer a question.
-function companion(string $language, array $arguments, array $environment = []): array
+// Runs a program with no one there to answer a question.
+function run(array $command, string $folder, array $environment): array
 {
-    $process = proc_open([__DIR__.'/serve.sh', 'exec', $language, ...$arguments], [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes, null, $environment + getenv());
+    $process = proc_open($command, [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes, $folder, $environment + getenv());
 
     return [stream_get_contents($pipes[1]), proc_close($process)];
 }
 
-// In the PHP app, its own command picks the companion from module.json.
-function rollback(string $language, string $module, array $options, array $environment = []): array
+// Runs a command of the app or of a companion.
+function in(string $language, array $arguments, array $environment = []): array
 {
     global $main;
-    if ($main !== 'php') {
-        return companion($language, ['migrate:rollback', ...$options], $environment);
-    }
-    $process = proc_open(['php', 'artisan', 'module:migrate-rollback', $module, ...$options], [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes, __DIR__.'/app', $environment + getenv());
 
-    return [stream_get_contents($pipes[1]), proc_close($process)];
+    return $language === 'php' && $main === 'php'
+        ? run(['php', 'artisan', ...$arguments], __DIR__.'/app', $environment)
+        : run([__DIR__.'/serve.sh', 'exec', $language, ...$arguments], __DIR__, $environment);
 }
 
-foreach ($modules as $language => [$module, $table, $migration, $row]) {
-    $column = key($row);
-    $db->exec("insert into $table ($column) values ('$row[$column]')");
+// Always asks the main app, whichever language the module is in.
+function rollback(string $module, array $options = [], array $environment = []): array
+{
+    global $main;
+
+    return in($main, ['module:migrate-rollback', $module, ...$options], $environment);
+}
+
+// The state without some tables and their migrations.
+function without(array $state, array $tables): array
+{
+    foreach ($tables as $migration => $table) {
+        $state[0][$table] = null;
+        unset($state[1][$migration]);
+    }
+
+    return $state;
+}
+
+const PROHIBITED = ['PROHIBIT_DESTRUCTIVE_COMMANDS' => 'true'];
+const PRODUCTION = ['E2E_ENV' => 'production'];
+
+foreach ($modules as $language => [[$module, $table, $migration, $insert], [$second, $tables]]) {
+    $db->exec($insert);
     $before = state();
 
-    [$output, $status] = rollback($language, $module, [], ['E2E_ENV' => 'production']);
+    [$output, $status] = rollback($module, [], PRODUCTION);
     check("$module: in production, a rollback that no one confirms changes nothing", $status !== 0 && state() === $before, $output);
 
-    [$output, $status] = rollback($language, $module, ['--force'], ['PROHIBIT_DESTRUCTIVE_COMMANDS' => 'true']);
+    [$output, $status] = rollback($module, ['--force'], PROHIBITED);
     check("$module: a prohibited rollback changes nothing, even with --force", $status === 1 && str_contains($output, 'This command is prohibited from running in this environment.') && state() === $before, $output);
 
-    [$output, $status] = companion($language, ['migrate:fresh', '--force'], ['PROHIBIT_DESTRUCTIVE_COMMANDS' => 'true']);
+    [$output, $status] = in($language, ['migrate:fresh', '--force'], PROHIBITED);
     check("$module: a prohibited migrate:fresh changes nothing, even with --force", $status === 1 && state() === $before, $output);
 
-    $options = ['--force'];
     if ($language === $main) {
-        // The app's own migrations ran in the same batch, and they have no down.
-        [$output, $status] = rollback($language, $module, ['--force']);
+        [$output, $status] = in($language, ['migrate:rollback', '--force']);
         check("$module: a batch with a migration that has no down is not rolled back at all", $status !== 0 && str_contains($output, 'nothing was rolled back') && state() === $before, $output);
-        $options = ['--force', '--step=1'];
     }
 
-    [$output, $status] = rollback($language, $module, $options, ['E2E_ENV' => 'production']);
-    $expected = $before;
-    $expected[0][$table] = null;
-    unset($expected[1][$migration]);
-    check("$module: a rollback removes its table and its record, and nothing else", $status === 0 && state() === $expected, $output.json_encode(state()));
+    [$output, $status] = rollback($module, ['--force'], PRODUCTION);
+    check("$module: a rollback by name leaves $second, which ran in the same batch", $status === 0 && state() === without($before, [$migration => $table]), $output.json_encode(state()));
 
-    [$output, $status] = companion($language, ['migrate', '--force']);
-    $after = state();
-    check("$module: migrate runs it again", $status === 0 && $after[0] === array_replace($before[0], [$table => 0]) && isset($after[1][$migration]), $output.json_encode($after));
+    [$output, $status] = rollback($module, ['--force']);
+    check("$module: a second rollback has nothing to do", $status === 0 && str_contains($output, 'No migrations to roll back') && state() === without($before, [$migration => $table]), $output);
+
+    [$output, $status] = in($language, ['migrate', '--force']);
+    $again = state();
+    check("$module: migrate runs it again", $status === 0 && $again[0] === array_replace($before[0], [$table => 0]) && isset($again[1][$migration]), $output.json_encode($again));
+
+    // Now the first module's batch is later than the second one's.
+    [$output, $status] = rollback($second, ['--force', '--step=1']);
+    check("$second: --step=1 undoes its last migration only", $status === 0 && state() === without($again, array_slice($tables, 1)), $output.json_encode(state()));
+
+    [$output, $status] = rollback($second, ['--force']);
+    check("$second: a rollback by name undoes its own latest batch, and leaves the later batch of $module", $status === 0 && state() === without($again, $tables), $output.json_encode(state()));
+
+    [$output, $status] = in($language, ['migrate', '--force']);
+    check("$second: migrate runs it again", $status === 0 && state()[0] === $again[0], $output);
 }
+
+$before = state();
+if ($main !== 'php') {
+    $db->exec("insert into products (name) values ('Tea')");
+    $before = state();
+
+    [$output, $status] = rollback('Shop', ['--force'], PROHIBITED);
+    check('Shop: a prohibited rollback of a PHP module changes nothing, even with --force', $status === 1 && state() === $before, $output);
+
+    [$output, $status] = rollback('Shop', ['--force']);
+    check('Shop: a PHP module rolls back by name too', $status === 0 && state() === without($before, ['2026_12_12_100002_create_products_table' => 'products']), $output.json_encode(state()));
+
+    [$output, $status] = in('php', ['migrate', '--force']);
+    $before = state();
+    check('Shop: migrate runs it again', $status === 0 && $before[0]['products'] === 0, $output);
+}
+
+[$output, $status] = rollback('Missing', ['--force']);
+check('A module that does not exist is an error, and changes nothing', $status !== 0 && str_contains($output, 'Missing') && state() === $before, $output);
 
 exit($failed ? 1 : 0);

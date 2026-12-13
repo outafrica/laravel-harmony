@@ -11,6 +11,7 @@ use laravel::http::middleware::TrustHosts;
 use laravel::view::Html;
 use laravel::{Application, db, hash, model};
 use laravel_harmony::{HarmonyServiceProvider, HostUser};
+use modules::Modules;
 
 use crate::forward::ForwardToModules;
 
@@ -29,7 +30,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_providers(|providers| {
             providers.add(HarmonyServiceProvider::from_env());
-            providers.add(module_payments::PaymentsServiceProvider);
+            providers.add(
+                Modules::default()
+                    .with("Payments", module_payments::PaymentsServiceProvider)
+                    .with("Refunds", module_refunds::RefundsServiceProvider),
+            );
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<HostUser>>();

@@ -10,13 +10,18 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
+	"modules"
 	"modules/blog"
+	"modules/comments"
 )
 
 func main() {
 	laravel.Run(laravel.Options{
-		Packages: []laravel.Package{harmony.New(), blog.New()},
-		Users:    []laravel.UserProvider{harmony.Users()},
+		Packages: []laravel.Package{harmony.New(), modules.New(
+			modules.Module{Name: "Blog", Package: blog.New()},
+			modules.Module{Name: "Comments", Package: comments.New()},
+		)},
+		Users: []laravel.UserProvider{harmony.Users()},
 		Configure: func(cfg *config.Config, env *config.Env) {
 			cfg.Database.ProhibitDestructiveCommands = env.Bool("PROHIBIT_DESTRUCTIVE_COMMANDS", false)
 			if name := cfg.Session.Connection; name != "" && cfg.Session.Driver == "harmony" {

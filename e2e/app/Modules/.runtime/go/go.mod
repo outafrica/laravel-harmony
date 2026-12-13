@@ -5,7 +5,9 @@ go 1.27
 require (
 	github.com/outafrica/laravel-harmony/go v0.0.0
 	go.laravel.com v0.3.0
+	modules v0.0.0
 	modules/blog v0.0.0
+	modules/comments v0.0.0
 )
 
 require (
@@ -59,5 +61,7 @@ require (
 replace (
 	github.com/outafrica/laravel-harmony/go => ../../../../../go
 	go.laravel.com => github.com/outafrica/go-framework v0.0.0-20261213160710-2be65b5b948f // Laravel Go with the optional Down.
+	modules => ../../../../modules/go
 	modules/blog => ../../Blog
+	modules/comments => ../../Comments
 )

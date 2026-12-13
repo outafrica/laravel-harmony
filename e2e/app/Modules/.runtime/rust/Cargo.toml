@@ -16,10 +16,13 @@ path = "src/main.rs"
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "database-mysql", "database-postgres", "redis"] }
 laravel-harmony = { path = "../../../../../rust", features = ["redis"] }
 module-payments = { path = "../../Payments" }
+module-refunds = { path = "../../Refunds" }
+modules = { path = "../../../../modules/rust" }
 
 # Laravel Rust with the optional down.
 [patch.crates-io]
 laravel-rust = { git = "https://github.com/outafrica/rust-framework", branch = "prohibit-destructive-commands" }
+laravel-rust-database = { git = "https://github.com/outafrica/rust-framework", branch = "prohibit-destructive-commands" }
 
 [profile.dev]
 debug = false

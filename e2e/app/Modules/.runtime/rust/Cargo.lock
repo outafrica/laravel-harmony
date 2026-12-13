@@ -2453,6 +2453,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "module-refunds"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+]
+
+[[package]]
+name = "modules"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+ "laravel-rust-database",
+ "serde_json",
+]
+
+[[package]]
 name = "multer"
 version = "4.0.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2955,6 +2971,8 @@ dependencies = [
  "laravel-harmony",
  "laravel-rust",
  "module-payments",
+ "module-refunds",
+ "modules",
 ]
 
 [[package]]

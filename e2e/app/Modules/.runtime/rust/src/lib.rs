@@ -1,6 +1,7 @@
 //! The Rust companion. Generated from the enabled Rust modules.
 
 use laravel_harmony::{HostUser, HarmonyServiceProvider};
+use modules::Modules;
 use laravel::config::database::ConnectionConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, model};
@@ -17,7 +18,11 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_providers(|providers| {
             providers.add(HarmonyServiceProvider::from_env());
-            providers.add(module_payments::PaymentsServiceProvider);
+            providers.add(
+                Modules::default()
+                    .with("Payments", module_payments::PaymentsServiceProvider)
+                    .with("Refunds", module_refunds::RefundsServiceProvider),
+            );
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<HostUser>>();

@@ -1,0 +1,12 @@
+[package]
+name = "modules"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
+# Laravel Rust keeps its migrator here, and doesn't offer it to apps. Any release may change it.
+laravel_database = { package = "laravel-rust-database", version = "0.3", default-features = false, features = ["database"] }
+serde_json = "1"

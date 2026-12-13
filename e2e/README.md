@@ -38,19 +38,32 @@ The options are `uuid`, `ulid`, `encrypted` and `connection`.
 
 This branch tries an optional `down` for migrations in Laravel Rust and Laravel Go. It builds the apps with [this version of Laravel Rust](https://github.com/outafrica/rust-framework/tree/prohibit-destructive-commands) and [this version of Laravel Go](https://github.com/outafrica/go-framework/tree/prohibit-destructive-commands), not the released ones.
 
-The [Payments](app/Modules/Payments/database/migrations/2026_12_12_100000_create_payments_table.rs) and [Blog](app/Modules/Blog/blog.go) modules have a `down`. All three languages record their migrations in one `migrations` table. Before the login tests start, [rollback.php](rollback.php) checks for each module that:
-
-- in production, a rollback that no one confirms changes nothing
-- a prohibited `migrate:rollback` or `migrate:fresh` changes nothing, even with `--force`
-- a batch with a migration that has no `down` is not rolled back at all, in the Rust and Go apps
-- a rollback removes the module's table and its record, and leaves the other tables, their rows and the other languages' records as they were
-- `migrate` then runs the migration again
-
-In the PHP app, one command rolls back a module in any language:
+All three languages record their migrations in one `migrations` table. This rolls back one module by name, whichever language it is in:
 
 ```bash
 cd e2e/app && php artisan module:migrate-rollback Payments
 ```
+
+```bash
+MAIN=rust ./e2e/serve.sh exec rust module:migrate-rollback Blog
+```
+
+```bash
+MAIN=go ./e2e/serve.sh exec go module:migrate-rollback Shop
+```
+
+It undoes the module's own latest batch, or as many of its migrations as `--step` says. The app hands a module in another language to the companion that runs it. In the Rust and Go apps the command comes from [modules/rust](modules/rust/src/lib.rs) and [modules/go](modules/go/modules.go). The Rust one uses Laravel's migrator from `laravel-rust-database`, an internal crate that any release may change.
+
+There are two modules in Rust, [Payments](app/Modules/Payments) and [Refunds](app/Modules/Refunds), and two in Go, [Blog](app/Modules/Blog) and [Comments](app/Modules/Comments). Refunds and Comments have one migration dated before the other module's and one dated after it. Before the login tests start, [rollback.php](rollback.php) checks that:
+
+- in production, a rollback that no one confirms changes nothing
+- a prohibited rollback or `migrate:fresh` changes nothing, even with `--force`
+- a module rolls back without touching the other module in its language, whether that one ran in the same batch or a later one
+- the other tables, their rows and the other languages' records stay as they were
+- `--step=1` undoes only the module's last migration
+- a second rollback has nothing to do, and `migrate` runs the module's migrations again
+- in the Rust and Go apps, `migrate:rollback` undoes nothing when one migration of the batch has no `down`, and the PHP module rolls back by name too
+- a module that doesn't exist is an error
 
 ## In a browser
 
