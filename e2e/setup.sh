@@ -12,6 +12,7 @@ touch database/database.sqlite
 rm -f database/sessions.sqlite && touch database/sessions.sqlite
 if [ "$main" = php ]; then
     php artisan migrate:fresh --seed --force -q
+    [ -f storage/oauth-private.key ] || php artisan passport:keys -q
 else
     composer install --no-interaction -q --working-dir Modules/.runtime/php
     ../serve.sh exec "$main" migrate:fresh --seed --force

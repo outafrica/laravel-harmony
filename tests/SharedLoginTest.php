@@ -2,6 +2,7 @@
 
 namespace LaravelHarmony\Tests;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\Request;
@@ -11,9 +12,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schema;
+use Laravel\Passport\ApiTokenCookieFactory;
 use LaravelHarmony\HarmonyServiceProvider;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RedisException;
 use RuntimeException;
 
 /** Set SESSION_DRIVER=harmony-redis to run these against Redis. */
@@ -69,12 +72,16 @@ class SharedLoginTest extends TestCase
             'session.driver' => getenv('SESSION_DRIVER') ?: 'harmony',
             'session.cookie' => 'harmony_session',
             'session.serialization' => 'json',
+            'database.connections.down' => ['driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 1, 'database' => 'x', 'username' => 'x', 'password' => ''],
+            'database.redis.down' => ['host' => '127.0.0.1', 'port' => 1],
             ...$this->settings,
         ]);
     }
 
     protected function defineRoutes($router): void
     {
+        // Not in the web group, so nothing but CheckPassportCookie looks at the session.
+        $router->get('/passport-cookie', fn (Request $request) => $request->cookies->has('laravel_token') ? 'kept' : 'dropped');
         $router->middleware('web')->group(function ($router) {
             $router->get('/', fn () => Auth::user()->email ?? 'guest');
             $router->post('/login', fn (Request $request) => Auth::attempt(
@@ -86,6 +93,7 @@ class SharedLoginTest extends TestCase
 
                 return 'ok';
             });
+            $router->middleware('auth.session')->get('/checked', fn () => Auth::user()->email ?? 'guest');
             $router->post('/logout-others', function () {
                 Auth::logoutOtherDevices('secret');
 
@@ -195,6 +203,55 @@ class SharedLoginTest extends TestCase
         $this->assertSame('guest', $this->send('GET', '/'));
     }
 
+    public function test_laravels_password_check_accepts_a_new_login_from_another_language(): void
+    {
+        $this->send('POST', '/login');
+        $this->assertSame('amina@example.test', $this->send('GET', '/checked'));
+
+        // Rust and Go replace the login and keep the other values, as they do for any session.
+        $this->store(json_encode(['_auth' => ['web' => ['id' => '2', 'fingerprint' => $this->fingerprint(2)]]] + json_decode($this->stored(), true)));
+
+        $this->assertSame('brian@example.test', $this->send('GET', '/checked'));
+        $this->assertSame('brian@example.test', $this->send('GET', '/'));
+    }
+
+    public function test_laravels_password_check_accepts_the_shared_remember_cookie(): void
+    {
+        $this->send('POST', '/login', ['remember' => '1']);
+        $this->browser = ['remember_web' => $this->browser['remember_web']];
+
+        $this->assertSame('amina@example.test', $this->send('GET', '/checked'));
+        $this->assertSame('amina@example.test', $this->send('GET', '/checked'));
+    }
+
+    public function test_passports_cookie_needs_the_shared_login(): void
+    {
+        $this->send('POST', '/login');
+        $this->browser['laravel_token'] = $this->passportCookie('1');
+        $this->assertSame('kept', $this->send('GET', '/passport-cookie'));
+
+        $browser = $this->browser;
+        $this->browser['laravel_token'] = $this->passportCookie('2');
+        $this->assertSame('dropped', $this->send('GET', '/passport-cookie'));
+
+        $this->browser['laravel_token'] = 'damaged';
+        $this->assertSame('dropped', $this->send('GET', '/passport-cookie'));
+
+        $this->send('POST', '/logout');
+        $this->browser = $browser;
+        $this->assertSame('dropped', $this->send('GET', '/passport-cookie'));
+    }
+
+    public function test_an_unreachable_session_store_is_an_error_and_not_a_logout(): void
+    {
+        $this->send('POST', '/login');
+        $this->browser['laravel_token'] = $this->passportCookie('1');
+        $this->settings = ['session.connection' => 'down'];
+
+        $this->expectException($this->usesRedis() ? RedisException::class : QueryException::class);
+        $this->send('GET', '/passport-cookie');
+    }
+
     public function test_encrypted_sessions_hide_the_data_and_refuse_plain_text(): void
     {
         $this->settings = ['session.encrypt' => true];
@@ -249,6 +306,12 @@ class SharedLoginTest extends TestCase
         }
 
         return $response->getContent();
+    }
+
+    /** Laravel's tests encrypt each cookie they send, so leave that off here. */
+    protected function passportCookie(string $userId): string
+    {
+        return $this->app->make(ApiTokenCookieFactory::class)->make($userId, 'token')->getValue();
     }
 
     protected function usesRedis(): bool

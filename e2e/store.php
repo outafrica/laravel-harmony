@@ -3,10 +3,12 @@
 // Lets test.py look at and damage stored sessions, whichever store the app uses.
 // Reads one JSON request per line and answers each with one line of JSON.
 
+use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Laravel\Passport\ClientRepository;
 use LaravelHarmony\RedisSessionHandler;
 
 chdir(__DIR__.'/app');
@@ -52,6 +54,8 @@ while ($line = fgets(STDIN)) {
             : $table()->decrement('last_activity', 7300),
         'passwords' => DB::table('users')->orderBy('email')->pluck('password'),
         'password' => DB::table('users')->where('email', 'amina@example.test')->update(['password' => $value]),
+        'token' => User::where('email', $value)->sole()->createToken('phone')->plainTextToken,
+        'client' => app(ClientRepository::class)->createAuthorizationCodeGrantClient('Phone', [$value], confidential: false)->getKey(),
         'info' => [config('database.default'), config('session.driver'), config('harmony.user_ids'), $encrypted, config('session.connection'), DB::connection()->getServerVersion()],
     };
     echo json_encode($answer), "\n";
