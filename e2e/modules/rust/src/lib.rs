@@ -1,8 +1,9 @@
-//! Adds modules to a Laravel Rust app by name, and rolls back one of them with
-//! `module:migrate-rollback`.
+//! Adds modules to a Laravel Rust app by name, and runs or rolls back one module's migrations
+//! with `module:migrate` and `module:migrate-rollback`.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::pin::Pin;
 use std::process::Command;
@@ -31,7 +32,10 @@ trait Module: Send + Sync {
     fn providers(&self, providers: &mut Providers);
     fn config(&self, config: &mut Config, env: &Env);
     fn register(&self, app: &mut Registrar);
-    fn boot<'a>(&'a self, app: &'a Container) -> Pin<Box<dyn Future<Output = laravel::Result<()>> + Send + 'a>>;
+    fn boot<'a>(
+        &'a self,
+        app: &'a Container,
+    ) -> Pin<Box<dyn Future<Output = laravel::Result<()>> + Send + 'a>>;
 }
 
 impl<P: ServiceProvider> Module for P {
@@ -47,7 +51,10 @@ impl<P: ServiceProvider> Module for P {
         ServiceProvider::register(self, app);
     }
 
-    fn boot<'a>(&'a self, app: &'a Container) -> Pin<Box<dyn Future<Output = laravel::Result<()>> + Send + 'a>> {
+    fn boot<'a>(
+        &'a self,
+        app: &'a Container,
+    ) -> Pin<Box<dyn Future<Output = laravel::Result<()>> + Send + 'a>> {
         Box::pin(ServiceProvider::boot(self, app))
     }
 }
@@ -79,6 +86,7 @@ impl ServiceProvider for Modules {
             migrations.insert(*name, own);
         }
         app.instance(ModuleMigrations(migrations));
+        app.commands().add::<Migrate>();
         app.commands().add::<Rollback>();
     }
 
@@ -90,20 +98,60 @@ impl ServiceProvider for Modules {
     }
 }
 
+/// Run one module's pending migrations.
+///
+/// Other modules' migrations stay pending.
+#[derive(clap::Parser)]
+#[command(name = "module:migrate")]
+struct Migrate {
+    #[command(flatten)]
+    target: Target,
+}
+
+#[laravel::console::command]
+impl Migrate {
+    async fn handle(
+        self,
+        modules: Inject<ModuleMigrations>,
+        manager: Inject<DatabaseManager>,
+        console: &mut Console,
+    ) -> laravel::Result<u8> {
+        let migrations = match self
+            .target
+            .find(&modules, "module:migrate", None, console)
+            .await?
+        {
+            ControlFlow::Continue(migrations) => migrations,
+            ControlFlow::Break(status) => return Ok(status),
+        };
+
+        let migrator = Migrator {
+            connection: manager.default_connection()?,
+            migrations,
+        };
+        let ran = migrator
+            .migrate(|name| console.step(format!("Migrating `{name}`...")))
+            .await?;
+        match ran {
+            0 => console.info("No pending migrations found."),
+            1 => console.success("1 migration ran."),
+            count => console.success(format!("{count} migrations ran.")),
+        }
+        Ok(0)
+    }
+}
+
 /// Undo the latest batch of one module's migrations.
 ///
 /// Other modules' migrations stay, even those that ran in the same batch.
 #[derive(clap::Parser)]
 #[command(name = "module:migrate-rollback")]
 struct Rollback {
-    /// The module's name, such as `Payments`.
-    module: String,
+    #[command(flatten)]
+    target: Target,
     /// Undo this many of the module's migrations, instead of its latest batch.
     #[arg(long, value_name = "COUNT")]
     step: Option<NonZeroUsize>,
-    /// Run without asking for confirmation in production.
-    #[arg(long)]
-    force: bool,
 }
 
 #[laravel::console::command]
@@ -118,23 +166,24 @@ impl Rollback {
             console.warn("This command is prohibited from running in this environment.");
             return Ok(1);
         }
-        let Some(migrations) = modules.0.get(self.module.as_str()) else {
-            return match language(&self.module) {
-                Some(language) if language != "rust" => self.hand_over(&language),
-                _ => Err(laravel::Error::msg(format!(
-                    "there's no module `{}` here; the modules are `{}`",
-                    self.module,
-                    modules.0.keys().copied().collect::<Vec<_>>().join("`, `"),
-                ))),
-            };
+        let option = self.step.map(|step| format!("--step={step}"));
+        let migrations = match self
+            .target
+            .find(&modules, "module:migrate-rollback", option, console)
+            .await?
+        {
+            ControlFlow::Continue(migrations) => migrations,
+            ControlFlow::Break(status) => return Ok(status),
         };
-        if !console.confirm_to_proceed(self.force).await? {
-            return Ok(1);
-        }
 
-        let migrator = Migrator { connection: manager.default_connection()?, migrations };
+        let migrator = Migrator {
+            connection: manager.default_connection()?,
+            migrations,
+        };
         let undone = migrator
-            .rollback(self.step, |name| console.step(format!("Rolling back `{name}`...")))
+            .rollback(self.step, |name| {
+                console.step(format!("Rolling back `{name}`..."))
+            })
             .await?;
         match undone {
             0 => console.info("No migrations to roll back."),
@@ -145,21 +194,65 @@ impl Rollback {
     }
 }
 
-impl Rollback {
+/// The module that a command is for.
+#[derive(clap::Args)]
+struct Target {
+    /// The module's name, such as `Payments`.
+    module: String,
+    /// Run without asking for confirmation in production.
+    #[arg(long)]
+    force: bool,
+}
+
+impl Target {
+    /// The module's migrations, once someone agrees in production. It breaks with the exit status
+    /// when they don't, or when the module is in another language and its companion ran `command`.
+    async fn find<'m>(
+        &self,
+        modules: &'m ModuleMigrations,
+        command: &str,
+        option: Option<String>,
+        console: &mut Console,
+    ) -> laravel::Result<ControlFlow<u8, &'m Migrations>> {
+        let Some(migrations) = modules.0.get(self.module.as_str()) else {
+            return match language(&self.module) {
+                Some(language) if language != "rust" => Ok(ControlFlow::Break(
+                    self.hand_over(&language, command, option)?,
+                )),
+                _ => Err(laravel::Error::msg(format!(
+                    "there's no module `{}` here; the modules are `{}`",
+                    self.module,
+                    modules.0.keys().copied().collect::<Vec<_>>().join("`, `"),
+                ))),
+            };
+        };
+        if console.confirm_to_proceed(self.force).await? {
+            Ok(ControlFlow::Continue(migrations))
+        } else {
+            Ok(ControlFlow::Break(1))
+        }
+    }
+
     /// Run the same command in the companion that has the module, which asks in production and
     /// respects the prohibition itself.
-    fn hand_over(&self, language: &str) -> laravel::Result<u8> {
-        let runner = std::env::var("MODULES_RUNNER")?;
-        let mut command = Command::new(runner);
-        command.args(["exec", language, "module:migrate-rollback", &self.module]);
-        if let Some(step) = self.step {
-            command.arg(format!("--step={step}"));
-        }
+    fn hand_over(
+        &self,
+        language: &str,
+        command: &str,
+        option: Option<String>,
+    ) -> laravel::Result<u8> {
+        let mut companion = Command::new(std::env::var("MODULES_RUNNER")?);
+        companion
+            .args(["exec", language, command, &self.module])
+            .args(option);
         if self.force {
-            command.arg("--force");
+            companion.arg("--force");
         }
-        let status = command.status()?;
-        Ok(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1))
+        let status = companion.status()?;
+        Ok(status
+            .code()
+            .and_then(|code| u8::try_from(code).ok())
+            .unwrap_or(1))
     }
 }
 

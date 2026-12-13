@@ -52,7 +52,9 @@ MAIN=rust ./e2e/serve.sh exec rust module:migrate-rollback Blog
 MAIN=go ./e2e/serve.sh exec go module:migrate-rollback Shop
 ```
 
-It undoes the module's own latest batch, or as many of its migrations as `--step` says. The app hands a module in another language to the companion that runs it. In the Rust and Go apps the command comes from [modules/rust](modules/rust/src/lib.rs) and [modules/go](modules/go/modules.go). The Rust one uses Laravel's migrator from `laravel-rust-database`, an internal crate that any release may change.
+`module:migrate` runs one module's pending migrations the same way, for example `php artisan module:migrate Payments`.
+
+A rollback undoes the module's own latest batch, or as many of its migrations as `--step` says. The app hands a module in another language to the companion that runs it. In the Rust and Go apps both commands come from [modules/rust](modules/rust/src/lib.rs) and [modules/go](modules/go/modules.go). The Rust one uses Laravel's migrator from `laravel-rust-database`, an internal crate that any release may change.
 
 There are two modules in Rust, [Payments](app/Modules/Payments) and [Refunds](app/Modules/Refunds), and two in Go, [Blog](app/Modules/Blog) and [Comments](app/Modules/Comments). Refunds and Comments have one migration dated before the other module's and one dated after it. Before the login tests start, [rollback.php](rollback.php) checks that:
 
@@ -61,9 +63,12 @@ There are two modules in Rust, [Payments](app/Modules/Payments) and [Refunds](ap
 - a module rolls back without touching the other module in its language, whether that one ran in the same batch or a later one
 - the other tables, their rows and the other languages' records stay as they were
 - `--step=1` undoes only the module's last migration
-- a second rollback has nothing to do, and `migrate` runs the module's migrations again
+- a second rollback has nothing to do
+- `module:migrate` runs one module's migrations in one new batch and leaves the other module's pending, asks first in production, and has nothing to do the second time
 - in the Rust and Go apps, `migrate:rollback` undoes nothing when one migration of the batch has no `down`, and the PHP module rolls back by name too
 - a module that doesn't exist is an error
+
+Two modules in one language can't have a migration of the same name. The Rust app doesn't start, and the Go commands stop and name both modules.
 
 ## In a browser
 

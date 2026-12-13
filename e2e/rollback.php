@@ -1,7 +1,7 @@
 #!/usr/bin/env php
 <?php
 
-// Rolls modules back by name and checks what is left. Run it after setup.sh, or let databases.sh run
+// Rolls modules back and migrates them by name, and checks what is left. Run it after setup.sh, or let databases.sh run
 // it. Set MAIN to rust or go for those apps. It leaves every migration run again, with the modules'
 // tables empty.
 
@@ -77,6 +77,13 @@ function rollback(string $module, array $options = [], array $environment = []):
     return in($main, ['module:migrate-rollback', $module, ...$options], $environment);
 }
 
+function migrate(string $module, array $options = [], array $environment = []): array
+{
+    global $main;
+
+    return in($main, ['module:migrate', $module, ...$options], $environment);
+}
+
 // The state without some tables and their migrations.
 function without(array $state, array $tables): array
 {
@@ -115,9 +122,13 @@ foreach ($modules as $language => [[$module, $table, $migration, $insert], [$sec
     [$output, $status] = rollback($module, ['--force']);
     check("$module: a second rollback has nothing to do", $status === 0 && str_contains($output, 'No migrations to roll back') && state() === without($before, [$migration => $table]), $output);
 
-    [$output, $status] = in($language, ['migrate', '--force']);
+    $pending = state();
+    [$output, $status] = migrate($module, [], PRODUCTION);
+    check("$module: in production, module:migrate changes nothing when no one confirms", $status !== 0 && state() === $pending, $output);
+
+    [$output, $status] = migrate($module, ['--force'], PRODUCTION + PROHIBITED);
     $again = state();
-    check("$module: migrate runs it again", $status === 0 && $again[0] === array_replace($before[0], [$table => 0]) && isset($again[1][$migration]), $output.json_encode($again));
+    check("$module: module:migrate runs it again, also where rollback is prohibited", $status === 0 && $again[0] === array_replace($before[0], [$table => 0]) && isset($again[1][$migration]), $output.json_encode($again));
 
     // Now the first module's batch is later than the second one's.
     [$output, $status] = rollback($second, ['--force', '--step=1']);
@@ -126,8 +137,23 @@ foreach ($modules as $language => [[$module, $table, $migration, $insert], [$sec
     [$output, $status] = rollback($second, ['--force']);
     check("$second: a rollback by name undoes its own latest batch, and leaves the later batch of $module", $status === 0 && state() === without($again, $tables), $output.json_encode(state()));
 
-    [$output, $status] = in($language, ['migrate', '--force']);
-    check("$second: migrate runs it again", $status === 0 && state()[0] === $again[0], $output);
+    // Both modules are pending now.
+    [$output, $status] = rollback($module, ['--force']);
+    check("$module: rolls back again", $status === 0 && state() === without($again, $tables + [$migration => $table]), $output.json_encode(state()));
+
+    [$output, $status] = migrate($second, ['--force']);
+    $after = state();
+    $batches = array_unique(array_intersect_key($after[1], $tables));
+    check("$second: module:migrate runs its migrations in one new batch, and leaves $module pending", $status === 0
+        && $after[0] === without($again, [$migration => $table])[0]
+        && array_diff_key($after[1], $tables) === array_diff_key($again[1], $tables + [$migration => $table])
+        && count(array_intersect_key($after[1], $tables)) === 2 && count($batches) === 1, $output.json_encode($after));
+
+    [$output, $status] = migrate($second, ['--force']);
+    check("$second: a second module:migrate has nothing to do", $status === 0 && str_contains($output, 'No pending migrations found') && state() === $after, $output);
+
+    [$output, $status] = migrate($module, ['--force']);
+    check("$module: module:migrate runs what was left", $status === 0 && state()[0] === $again[0], $output.json_encode(state()));
 }
 
 $before = state();
@@ -141,12 +167,15 @@ if ($main !== 'php') {
     [$output, $status] = rollback('Shop', ['--force']);
     check('Shop: a PHP module rolls back by name too', $status === 0 && state() === without($before, ['2026_12_12_100002_create_products_table' => 'products']), $output.json_encode(state()));
 
-    [$output, $status] = in('php', ['migrate', '--force']);
+    [$output, $status] = migrate('Shop', ['--force']);
     $before = state();
-    check('Shop: migrate runs it again', $status === 0 && $before[0]['products'] === 0, $output);
+    check('Shop: module:migrate runs it again', $status === 0 && $before[0]['products'] === 0, $output);
 }
 
 [$output, $status] = rollback('Missing', ['--force']);
-check('A module that does not exist is an error, and changes nothing', $status !== 0 && str_contains($output, 'Missing') && state() === $before, $output);
+check('Rolling back a module that does not exist is an error, and changes nothing', $status !== 0 && str_contains($output, 'Missing') && state() === $before, $output);
+
+[$output, $status] = migrate('Missing', ['--force']);
+check('Migrating a module that does not exist is an error, and changes nothing', $status !== 0 && str_contains($output, 'no module') && state() === $before, $output);
 
 exit($failed ? 1 : 0);

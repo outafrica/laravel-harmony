@@ -1,5 +1,6 @@
-// Package modules adds modules to a Laravel Go app by name, and rolls back one
-// of them with module:migrate-rollback.
+// Package modules adds modules to a Laravel Go app by name, and runs or
+// rolls back one module's migrations with module:migrate and
+// module:migrate-rollback.
 package modules
 
 import (
@@ -12,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,30 +39,124 @@ func (m modules) Register(app *laravel.Registrar) error {
 	for _, module := range m {
 		app.Packages(module.Package)
 	}
-	app.Commands(&rollback{modules: m, env: app.Env()})
+	shared := command{modules: m, env: app.Env()}
+	app.Commands(&migrate{shared}, &rollback{command: shared})
 
 	return nil
+}
+
+// command is what the two commands share: they take one module, ask in
+// production, and hand a module in another language to its companion.
+type command struct {
+	modules modules
+	env     *config.Env
+	force   bool
+}
+
+func (*command) Arguments() []laravel.Argument {
+	return []laravel.Argument{{Name: "MODULE", Description: "The module's name, such as Blog", Required: true}}
+}
+
+func (m *command) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&m.force, "force", false, "Run without asking in production")
+}
+
+// run calls act with the migrations of the module that the caller named.
+// In a companion, the command called name runs instead, with the options.
+func (m *command) run(ctx context.Context, c *console.Console, name string, options []string, act func(migrations []db.Migration) error) error {
+	module := c.Args[0]
+	if !slices.ContainsFunc(m.modules, func(own Module) bool { return own.Name == module }) {
+		if language := language(module); language != "" && language != "go" {
+			if m.force {
+				options = append(options, "--force")
+			}
+
+			return handOver(ctx, c, append([]string{"exec", language, name, module}, options...))
+		}
+		var names []string
+		for _, own := range m.modules {
+			names = append(names, own.Name)
+		}
+
+		return fmt.Errorf("there's no module `%s` here; the modules are `%s`", module, strings.Join(names, "`, `"))
+	}
+	migrations, err := m.migrations(config.From(ctx), module)
+	if err != nil {
+		return err
+	}
+	if ok, err := c.ConfirmToProceed(ctx, m.force); err != nil {
+		return err
+	} else if !ok {
+		return console.Exit(1)
+	}
+
+	return act(migrations)
+}
+
+// migrations returns what one module registers on its own. Two modules with a
+// migration of the same name are an error. The migrator only sees one of them
+// here, and would take its migration as already run.
+func (m *command) migrations(cfg *config.Config, name string) ([]db.Migration, error) {
+	registered := map[string][]db.Migration{}
+	for _, module := range m.modules {
+		migrations, err := laravel.Migrations(laravel.Options{Config: cfg, Env: m.env, Packages: []laravel.Package{module.Package}})
+		if err != nil {
+			return nil, err
+		}
+		registered[module.Name] = migrations
+	}
+	for _, module := range m.modules {
+		if module.Name == name {
+			continue
+		}
+		for _, migration := range registered[module.Name] {
+			if slices.ContainsFunc(registered[name], func(own db.Migration) bool { return own.Name == migration.Name }) {
+				return nil, fmt.Errorf("the modules `%s` and `%s` both have a migration named `%s`", name, module.Name, migration.Name)
+			}
+		}
+	}
+
+	return registered[name], nil
+}
+
+// migrate runs one module's pending migrations. Other modules' stay pending.
+type migrate struct{ command }
+
+func (*migrate) Name() string        { return "module:migrate" }
+func (*migrate) Description() string { return "Run one module's pending migrations" }
+
+func (m *migrate) Run(ctx context.Context, c *console.Console) error {
+	return m.run(ctx, c, m.Name(), nil, func(migrations []db.Migration) error {
+		ran, err := db.Migrator{
+			DB:         db.From(ctx),
+			Migrations: migrations,
+			Starting:   func(name string) { c.Step("Migrating `" + name + "`...") },
+		}.Migrate(ctx)
+		switch {
+		case err != nil:
+			return err
+		case ran == 0:
+			c.Info("No pending migrations found.")
+		default:
+			c.Successf("%d %s ran.", ran, str.Plural("migration", ran))
+		}
+
+		return nil
+	})
 }
 
 // rollback undoes the latest batch of one module's migrations. Other modules'
 // migrations stay, even those that ran in the same batch.
 type rollback struct {
-	modules modules
-	env     *config.Env
-
-	force bool
-	step  int
+	command
+	step int
 }
 
 func (*rollback) Name() string        { return "module:migrate-rollback" }
 func (*rollback) Description() string { return "Undo the latest batch of one module's migrations" }
 
-func (r *rollback) Arguments() []laravel.Argument {
-	return []laravel.Argument{{Name: "MODULE", Description: "The module's name, such as Blog", Required: true}}
-}
-
 func (r *rollback) Flags(flags *flag.FlagSet) {
-	flags.BoolVar(&r.force, "force", false, "Run without asking in production")
+	r.command.Flags(flags)
 	flags.Func("step", "Undo this `number` of the module's migrations, instead of its latest batch", func(value string) error {
 		step, err := strconv.Atoi(value)
 		if err != nil || step < 1 {
@@ -73,66 +169,38 @@ func (r *rollback) Flags(flags *flag.FlagSet) {
 }
 
 func (r *rollback) Run(ctx context.Context, c *console.Console) error {
-	cfg := config.From(ctx)
-	if cfg.Database.ProhibitDestructiveCommands {
+	if config.From(ctx).Database.ProhibitDestructiveCommands {
 		c.Warn("This command is prohibited from running in this environment.")
 
 		return console.Exit(1)
 	}
-	var names []string
-	name := c.Args[0]
-	for _, module := range r.modules {
-		if module.Name == name {
-			return r.undo(ctx, c, cfg, module)
+	var options []string
+	if r.step > 0 {
+		options = append(options, "--step="+strconv.Itoa(r.step))
+	}
+
+	return r.run(ctx, c, r.Name(), options, func(migrations []db.Migration) error {
+		undone, err := db.Migrator{
+			DB:         db.From(ctx),
+			Migrations: migrations,
+			Starting:   func(name string) { c.Step("Rolling back `" + name + "`...") },
+		}.Rollback(ctx, r.step)
+		switch {
+		case err != nil:
+			return err
+		case undone == 0:
+			c.Info("No migrations to roll back.")
+		default:
+			c.Successf("%d %s rolled back.", undone, str.Plural("migration", undone))
 		}
-		names = append(names, module.Name)
-	}
-	if language := language(name); language != "" && language != "go" {
-		return r.handOver(ctx, c, language, name)
-	}
 
-	return fmt.Errorf("there's no module `%s` here; the modules are `%s`", name, strings.Join(names, "`, `"))
-}
-
-func (r *rollback) undo(ctx context.Context, c *console.Console, cfg *config.Config, module Module) error {
-	if ok, err := c.ConfirmToProceed(ctx, r.force); err != nil {
-		return err
-	} else if !ok {
-		return console.Exit(1)
-	}
-	// What this module registers on its own.
-	migrations, err := laravel.Migrations(laravel.Options{Config: cfg, Env: r.env, Packages: []laravel.Package{module.Package}})
-	if err != nil {
-		return err
-	}
-
-	undone, err := db.Migrator{
-		DB:         db.From(ctx),
-		Migrations: migrations,
-		Starting:   func(name string) { c.Step("Rolling back `" + name + "`...") },
-	}.Rollback(ctx, r.step)
-	if err != nil {
-		return err
-	}
-	if undone == 0 {
-		c.Info("No migrations to roll back.")
-	} else {
-		c.Successf("%d %s rolled back.", undone, str.Plural("migration", undone))
-	}
-
-	return nil
+		return nil
+	})
 }
 
 // handOver runs the same command in the companion that has the module, which
 // asks in production and respects the prohibition itself.
-func (r *rollback) handOver(ctx context.Context, c *console.Console, language, name string) error {
-	arguments := []string{"exec", language, r.Name(), name}
-	if r.step > 0 {
-		arguments = append(arguments, "--step="+strconv.Itoa(r.step))
-	}
-	if r.force {
-		arguments = append(arguments, "--force")
-	}
+func handOver(ctx context.Context, c *console.Console, arguments []string) error {
 	command := exec.CommandContext(ctx, os.Getenv("MODULES_RUNNER"), arguments...)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, c.Stdout(), c.Stderr()
 	err := command.Run()

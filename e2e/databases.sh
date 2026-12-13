@@ -53,6 +53,7 @@ case $MAIN in
     *) echo "Unknown MAIN: $MAIN"; exit 1 ;;
 esac
 (cd $rust && cargo build -q) || exit 1
+(cd modules/go && go test ./...) || exit 1
 
 result=0
 must_be_free $ports
