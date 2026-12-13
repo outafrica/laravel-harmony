@@ -86,6 +86,7 @@ class SharedLoginTest extends TestCase
 
                 return 'ok';
             });
+            $router->middleware('auth.session')->get('/checked', fn () => Auth::user()->email ?? 'guest');
             $router->post('/logout-others', function () {
                 Auth::logoutOtherDevices('secret');
 
@@ -193,6 +194,27 @@ class SharedLoginTest extends TestCase
         $this->assertSame('amina@example.test', $this->send('GET', '/'));
         $this->browser = $other;
         $this->assertSame('guest', $this->send('GET', '/'));
+    }
+
+    public function test_laravels_password_check_accepts_a_new_login_from_another_language(): void
+    {
+        $this->send('POST', '/login');
+        $this->assertSame('amina@example.test', $this->send('GET', '/checked'));
+
+        // Rust and Go replace the login and keep the other values, as they do for any session.
+        $this->store(json_encode(['_auth' => ['web' => ['id' => '2', 'fingerprint' => $this->fingerprint(2)]]] + json_decode($this->stored(), true)));
+
+        $this->assertSame('brian@example.test', $this->send('GET', '/checked'));
+        $this->assertSame('brian@example.test', $this->send('GET', '/'));
+    }
+
+    public function test_laravels_password_check_accepts_the_shared_remember_cookie(): void
+    {
+        $this->send('POST', '/login', ['remember' => '1']);
+        $this->browser = ['remember_web' => $this->browser['remember_web']];
+
+        $this->assertSame('amina@example.test', $this->send('GET', '/checked'));
+        $this->assertSame('amina@example.test', $this->send('GET', '/checked'));
     }
 
     public function test_encrypted_sessions_hide_the_data_and_refuse_plain_text(): void

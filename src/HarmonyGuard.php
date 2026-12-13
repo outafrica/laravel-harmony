@@ -103,24 +103,34 @@ class HarmonyGuard extends SessionGuard
             return;
         }
 
-        if (! $this->loginIsValid($login)) {
+        if (! $user = $this->userFromLogin($login)) {
             $this->session->invalidate();
             $this->session->regenerateToken();
             $this->forgetRecaller();
+
+            return;
+        }
+
+        // Laravel's AuthenticateSession and Sanctum compare this copy of the password with the user's.
+        // It is the previous user's after someone else logs in through Rust or Go, which don't know it.
+        // The signature was just checked against the current password, so this login may replace it.
+        $copy = 'password_hash_'.$this->name;
+        if ($this->session->has($copy)) {
+            $this->session->put($copy, $this->hashPasswordForCookie($user->getAuthPassword()));
         }
     }
 
-    protected function loginIsValid(mixed $login): bool
+    protected function userFromLogin(mixed $login): ?Authenticatable
     {
         if (! is_array($login) || ! is_string($login['fingerprint'] ?? null) || ! $this->userIds->accepts($login['id'] ?? null)) {
-            return false;
+            return null;
         }
 
         $user = $this->provider->retrieveById($login['id']);
 
         return $user
             && (string) $user->getAuthIdentifier() === $login['id']
-            && $this->fingerprintMatches($user, $login['fingerprint']);
+            && $this->fingerprintMatches($user, $login['fingerprint']) ? $user : null;
     }
 
     protected function recaller()
@@ -147,6 +157,11 @@ class HarmonyGuard extends SessionGuard
 
             return;
         }
+
+        // Laravel's AuthenticateSession reads the password's hash from this cookie, in PHP's own format.
+        $this->request->cookies->set(self::REMEMBER_COOKIE, implode('|', [
+            $recaller->id(), $recaller->token(), $this->hashPasswordForCookie($user->getAuthPassword()),
+        ]));
 
         return $user;
     }

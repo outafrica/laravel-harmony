@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end checks through one root address, as a browser sees it. Start serve.sh first."""
-import hashlib, http.cookiejar, json, os, pathlib, re, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, http.cookiejar, json, os, pathlib, re, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = "http://127.0.0.1:8700"
 MAIN = os.environ.get("MAIN", "php")
@@ -352,6 +352,79 @@ here.post("php", "logout-others", password="password-amina")
 check("this device stays logged in", here.users() == everyone("amina@example.test"), str(here.users()))
 check("the other device is logged out", there.users() == everyone("guest"), str(there.users()))
 check("and its remember cookie is useless", only_remembered(old).users() == everyone("guest"))
+
+if MAIN == "php":
+    API = {"Accept": "application/json"}
+    SITE = {**API, "Referer": ROOT + "/"}  # What a browser sends from the site's own pages
+    bearer = lambda token: {**API, "Authorization": f"Bearer {token}"}
+    api = lambda b, name, headers: b.send(f"/api/{name}", headers=headers)[:2]
+    AMINA, BRIAN = (200, "amina@example.test"), (200, "brian@example.test")
+
+    print("== Sanctum: a shared login on the PHP app's API")
+    check("a guest is refused", api(fresh(), "sanctum", SITE)[0] == 401)
+    for lang in PAGES:
+        b = fresh(); b.login(lang)
+        check(f"login in {lang} works on the API", api(b, "sanctum", SITE) == AMINA, str(api(b, "sanctum", SITE)))
+        check(f"login in {lang} still counts everywhere afterwards", b.users() == everyone("amina@example.test"), str(b.users()))
+        token = b.page(lang)["token"]
+        sent = b.send("/api/sanctum", {}, {**SITE, "X-CSRF-TOKEN": token})[:2]
+        check(f"a form token from {lang} is accepted by the API", sent == (200, "posted by amina@example.test"), str(sent))
+        sent = b.send("/api/sanctum", {}, SITE)[0]
+        check(f"login in {lang}: the API refuses a form without its token", sent == 419, str(sent))
+        sent = api(b, "sanctum", {**API, "Referer": "https://other.example/"})[0]
+        check(f"login in {lang}: the API ignores the login on a page of another site", sent == 401, str(sent))
+        for out in PAGES:
+            b = fresh(); b.login(lang); api(b, "sanctum", SITE); old = b.cookie(); b.post(out, "logout")
+            check(f"login in {lang}, logout in {out} ends it on the API", api(b, "sanctum", SITE)[0] == 401)
+            check(f"login in {lang}, logout in {out}: a copied cookie is useless on the API", api(Browser().set("harmony_session", old), "sanctum", SITE)[0] == 401)
+            b.login(out, "brian")
+            check(f"login in {lang}, then Brian's in {out}: the API sees Brian", api(b, "sanctum", SITE) == BRIAN, str(api(b, "sanctum", SITE)))
+        b = fresh(); b.login("php"); api(b, "sanctum", SITE); b.login(lang, "brian"); seen = api(b, "sanctum", SITE)
+        check(f"Brian's login in {lang} over Amina's: the API sees Brian", seen == BRIAN and b.users() == everyone("brian@example.test"), f"{seen} {b.users()}")
+        b = fresh(); b.login(lang); api(b, "sanctum", SITE); kept = store("passwords")[0]; store("password", store("passwords")[1])
+        seen = api(b, "sanctum", SITE)[0]; store("password", kept)
+        check(f"login in {lang}: a changed password ends it on the API", seen == 401, str(seen))
+    token = store("token", "amina@example.test")
+    check("an API token works on the PHP app's API", api(fresh(), "sanctum", bearer(token)) == AMINA)
+    check("a changed API token is refused", api(fresh(), "sanctum", bearer(token[:-1] + ("a" if token[-1] != "a" else "b")))[0] == 401)
+    for lang in ("rust", "go"):
+        user = re.search(r"<p id=.?user.?>(.*?)</p>", fresh().send(PAGES[lang], headers=bearer(token))[1])[1]
+        check(f"a {lang} module treats someone with only an API token as a guest", user == "guest", user)
+
+    print("== Passport: a shared login gives an app access")
+    back, verifier = ROOT + "/back", "v" * 64
+    client = store("client", back)
+    question = {"client_id": client, "redirect_uri": back, "response_type": "code", "state": "s" * 40, "prompt": "consent", "code_challenge_method": "S256",
+                "code_challenge": base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()}
+    ask = "/oauth/authorize?" + urllib.parse.urlencode(question)
+    status, _, headers = fresh().send(ask)
+    check("a guest is sent to the login page", status == 302 and headers["Location"] == ROOT + "/login", f"{status} {headers['Location']}")
+    for lang in PAGES:
+        b = fresh(); b.login(lang)
+        status, body, _ = b.send(ask)
+        check(f"login in {lang} is asked for permission", status == 200 and "auth_token" in body, f"{status} {body[:200]}")
+        _, _, headers = b.send("/oauth/authorize", {**json.loads(body), "client_id": client, "state": question["state"]})
+        answer = urllib.parse.parse_qs(urllib.parse.urlparse(headers["Location"]).query)
+        status, body, _ = Browser().send("/oauth/token", {"grant_type": "authorization_code", "client_id": client, "redirect_uri": back, "code_verifier": verifier, "code": answer.get("code", [""])[0]}, API)
+        token = json.loads(body).get("access_token")
+        seen = api(Browser(), "passport", bearer(token))
+        check(f"login in {lang} gives a token that works", seen == AMINA, f"{status} {seen}")
+        check(f"login in {lang} still counts everywhere afterwards", b.users() == everyone("amina@example.test"), str(b.users()))
+        for other in ("rust", "go"):
+            user = re.search(r"<p id=.?user.?>(.*?)</p>", Browser().send(PAGES[other], headers=bearer(token))[1])[1]
+            check(f"login in {lang}: a {other} module treats someone with only its token as a guest", user == "guest", user)
+
+        # On the site's own pages, Passport uses a cookie of its own, tied to the session's form token.
+        csrf = lambda b, page: {**API, "X-CSRF-TOKEN": b.page(page)["token"]}
+        seen = api(b, "passport", csrf(b, "php"))
+        check(f"login in {lang} gives Passport's cookie, which works with the form token", seen == AMINA, str(seen))
+        check(f"login in {lang}: Passport's cookie is refused without the form token", api(b, "passport", API)[0] == 401)
+        for out in PAGES:
+            b = fresh(); b.login(lang); b.page("php"); b.post(out, "logout")
+            seen = api(b, "passport", csrf(b, out))[0]
+            check(f"login in {lang}, logout in {out}: Passport's cookie no longer works", seen == 401, str(seen))
+            b.login(out, "brian"); seen = api(b, "passport", csrf(b, "php"))
+            check(f"login in {lang}, then Brian's in {out}: Passport's cookie is Brian's", seen == BRIAN, str(seen))
 
 print("== awkward visitors and busy pages")
 for lang in PAGES:
