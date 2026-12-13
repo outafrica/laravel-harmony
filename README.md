@@ -20,6 +20,10 @@ Only simple values can be shared: text, numbers, lists and maps. PHP objects can
 - The apps on the same domain, so the browser sends them the same cookie
 - One users table, and one place for sessions: SQLite, MySQL, PostgreSQL or Redis
 
+## The sessions table
+
+Each package brings the migration for the `harmony_sessions` table, under the same name. Run `migrate` in every app, in any order: the first one creates the table and the others skip it.
+
 ## Settings
 
 Give every app the same values:
@@ -50,7 +54,7 @@ In `config/session.php`, set `'serialization' => 'json'`. In `config/auth.php`, 
 ],
 ```
 
-Run `php artisan migrate` to create the `harmony_sessions` table. People with PHP's old "remember me" cookie log in once more.
+Run `php artisan migrate`. People with PHP's old "remember me" cookie log in once more.
 
 ## Go
 

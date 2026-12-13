@@ -23,6 +23,7 @@ func (*Package) Register(app *laravel.Registrar) error {
 	if err := setUserIDs(app.Env().String("HARMONY_USER_IDS", "number")); err != nil {
 		return err
 	}
+	app.Migrations(db.Migration{Name: "2026_12_12_000000_create_harmony_sessions_table", Run: createTable})
 	config := app.Config().Session
 	codec := codec{encrypted: config.Encrypt}
 	app.SessionStore("harmony", &store{codec, config.Connection, config.Lifetime})

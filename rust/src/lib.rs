@@ -19,6 +19,8 @@ use laravel::session::{Identity, SessionStore, Write};
 use crate::codec::Codec;
 pub use crate::user::{HostUser, UserId, UserIds};
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// Registers the `harmony` session driver, which uses the database, and `harmony-redis`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HarmonyServiceProvider {
@@ -44,6 +46,7 @@ impl HarmonyServiceProvider {
 impl ServiceProvider for HarmonyServiceProvider {
     fn register(&self, app: &mut Registrar) {
         self.user_ids.set();
+        app.migrations().add(migrations());
         let codec = Codec { encrypted: app.config().session.encrypt };
         let connection = app.config().session.connection.clone();
         app.sessions().extend("harmony", move |app| {

@@ -6,3 +6,4 @@
 - Keeps sessions in SQLite, MySQL, PostgreSQL or Redis
 - Shares "remember me", encrypted sessions and `APP_KEY` changes
 - Supports number, UUID and ULID user IDs
+- Creates the sessions table from PHP, Rust or Go, whichever migrates first
