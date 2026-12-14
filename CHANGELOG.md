@@ -16,3 +16,4 @@
 - Checks when "remember me" cookies expire in all three languages
 - Keeps the current session when a user changes their own password in PHP
 - Ends Passport's own cookie with the shared login, whichever language logs out
+- Brings its Rust and Go code in the Composer package, so that laravel-harmony-modules can use it

@@ -58,6 +58,7 @@ Give every app the same values:
 | `SESSION_ENCRYPT` | `true` to encrypt stored sessions |
 | `APP_PREVIOUS_KEYS` | Old keys, so logins survive a new `APP_KEY` |
 | `HARMONY_USER_IDS` | `number` (the default), `uuid` or `ulid` |
+| `BCRYPT_ROUNDS` | The same number everywhere, if you set it. With different numbers, a login in another language writes the password's hash again, which logs out that person's other devices |
 | `SESSION_CONNECTION` | Optional. Another connection for sessions. Rust and Go need one with the same name |
 
 ## PHP
