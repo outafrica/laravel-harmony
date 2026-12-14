@@ -36,7 +36,7 @@ The options are `uuid`, `ulid`, `encrypted`, `connection`, and for other timezon
 
 ## Rolling back a module
 
-This branch tries an optional `down` for migrations in Laravel Rust and Laravel Go. It builds the apps with [this version of Laravel Rust](https://github.com/outafrica/rust-framework/tree/prohibit-destructive-commands) and [this version of Laravel Go](https://github.com/outafrica/go-framework/tree/prohibit-destructive-commands), not the released ones.
+The apps try an optional `down` for migrations in Laravel Rust and Laravel Go, which no release has. They use [Laravel Rust 0.3.0 with `down` added](https://github.com/outafrica/rust-framework/tree/0.3-down), and [a version of Laravel Go](https://github.com/outafrica/go-framework/tree/prohibit-destructive-commands) that also has Laravel's own unreleased changes.
 
 All three languages record their migrations in one `migrations` table. This rolls back one module by name, whichever language it is in:
 
