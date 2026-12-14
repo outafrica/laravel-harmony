@@ -6,8 +6,10 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
-        "outafrica/laravel-harmony": "@dev",
-        "laravel/framework": "^13.17"
+        "laravel/framework": "^13.17",
+        "laravel/passport": "^13.0",
+        "laravel/sanctum": "^4.3",
+        "outafrica/laravel-harmony": "@dev"
     },
     "autoload": {
         "psr-4": {

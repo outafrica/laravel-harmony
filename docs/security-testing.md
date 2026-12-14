@@ -18,7 +18,7 @@ If one app passes requests on to another, as the [test app](../e2e) does, two mo
 
 ## What is tested
 
-The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, first with a PHP app as the one visitors reach, then a Rust app, then a Go app, with sessions in SQLite, MySQL, PostgreSQL and Redis. [More tests](../e2e/keys.py) change `APP_KEY`, and [others](../e2e/forward.py) check exactly what each app passes on to a module.
+The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, first with a PHP app as the one visitors reach, then a Rust app, then a Go app, with sessions in SQLite, MySQL, PostgreSQL and Redis. The checks on Sanctum and Passport run in the PHP app. [More tests](../e2e/keys.py) change `APP_KEY`, and [others](../e2e/forward.py) check exactly what each app passes on to a module.
 
 | Attack or failure | Result |
 | --- | --- |
@@ -47,6 +47,13 @@ The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go
 | New `APP_KEY`, old one kept in `APP_PREVIOUS_KEYS` | Sessions and "remember me" keep working |
 | New `APP_KEY`, old one dropped | Everyone is a guest, no crash |
 | Browser names with invalid text, emoji or 5,000 letters | No crash |
+| Sanctum and Passport in the PHP app, after a login in each language | They see the right user |
+| Sanctum after a logout in each language, a password change, or a copied cookie | Refused |
+| Sanctum after a second person logs in over the first, in each language | It sees the second person |
+| Using the shared login on the API from another site, or a form without its CSRF token | Refused |
+| Passport's own cookie without the form token, without the session, or from a copy made before logout | Refused |
+| Passport's own cookie from a page left open, after a logout in any language, a password change, the session's expiry, or someone else's login | Refused |
+| A Sanctum or Passport token sent to a Rust or Go module | Guest |
 | 30 requests at once on one session, and 30 new visitors at once | All work |
 
 Sessions are also damaged at random, in [PHP](../tests/RandomInputTest.php), [Rust](../rust/src/random_input.rs) and [Go](../go/layout_test.go), and "remember me" cookies in PHP. Whatever they hold, nothing may crash, and no login may survive with an ID that isn't exactly right. PHP also checks that the signature matches. An hour of each on 12 December 2026 gave:

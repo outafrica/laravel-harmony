@@ -10,7 +10,7 @@ Three small apps that hold the same modules:
 
 The modules are in `app/Modules`, and no module changes between apps. A module in another language runs in a small server beside the app, from `app/Modules/.runtime`.
 
-The tests log in with one language and continue in the others, then try to break in. The apps are for testing only: their users and passwords are public.
+The tests log in with one language and continue in the others, then try to break in. The PHP app also has Sanctum and Passport, to check that they accept the shared login. The apps are for testing only: their users and passwords are public.
 
 You need PHP 8.4, Composer, Go 1.27, Rust 1.99 or later, and Python 3. Ports 8700 to 8703 must be free.
 

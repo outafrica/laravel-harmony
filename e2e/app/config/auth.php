@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\PassportUser;
 use App\Models\User;
 
 return [
@@ -42,6 +43,10 @@ return [
             'driver' => 'harmony',
             'provider' => 'users',
         ],
+        'api' => [
+            'driver' => 'passport',
+            'provider' => 'passport-users',
+        ],
     ],
 
     /*
@@ -65,6 +70,10 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+        'passport-users' => [
+            'driver' => 'eloquent',
+            'model' => PassportUser::class,
         ],
 
         // 'users' => [

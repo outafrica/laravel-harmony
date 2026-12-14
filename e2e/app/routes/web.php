@@ -4,8 +4,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
+use Laravel\Passport\Http\Middleware\CreateFreshApiToken;
 
-Route::get('/', fn () => view('home'));
+Route::get('/', fn () => view('home'))->middleware(CreateFreshApiToken::class);
 Route::get('/login', fn () => view('home'))->name('login');
 
 Route::post('/login', function (Request $request) {
