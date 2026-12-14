@@ -8,3 +8,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
+
+pub async fn down(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema().drop("payments").await
+}
