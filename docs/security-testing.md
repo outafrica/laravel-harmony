@@ -101,7 +101,7 @@ While being written, the PHP test found four mistakes, which are fixed:
 | The tests run against new framework releases | Met. Checked every Monday |
 | No known vulnerabilities in the packages it uses | Met. Checked on every change |
 | The PHP, Rust and Go converters each get an hour of random input before a release | Met. The release workflow does it, and every change gets a minute |
-| "Remember me" expiry is enforced in all three languages | Not met. Waiting for the next Laravel Rust and Go releases |
+| "Remember me" expiry is enforced in all three languages | Met. Laravel Rust and Go 0.3 leave the expiry date out, so this package adds and checks it |
 | **Someone outside the project with security experience has reviewed it** | Not met. Tests written by the author miss what the author did not think of |
 
 If you can help with a review, please do. Start with the [PHP guard](../src/HarmonyGuard.php), the token checks in [Go](../go/tokens.go) and [Rust](../rust/src/tokens.rs), the [Go converter](../go/layout.go) and the [Rust converter](../rust/src/layout.rs), and report what you find privately.
