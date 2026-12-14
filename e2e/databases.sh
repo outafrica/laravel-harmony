@@ -53,6 +53,7 @@ case $MAIN in
     *) echo "Unknown MAIN: $MAIN"; exit 1 ;;
 esac
 (cd $rust && cargo build -q) || exit 1
+(cd modules/go && go test ./...) || exit 1
 
 result=0
 must_be_free $ports
@@ -89,6 +90,7 @@ for name in "${@:-$everything}"; do for run in $name; do
     restart_site() { stop_site; for port in $ports; do for _ in $(seq 1 20); do listening $port || break; sleep 0.5; done; done; }
 
     with_settings ./setup.sh > "$data/setup.txt" 2>&1 || { echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"; exit 1; }
+    with_settings ./rollback.php > "$data/rollback.txt" 2>&1 || result=1
     : > "$data/serve.log"; start_site
     with_settings ./test.py > "$data/$run.txt" 2>&1 || result=1
 
@@ -99,6 +101,7 @@ for name in "${@:-$everything}"; do for run in $name; do
     (. "$data/env"; unset APP_PREVIOUS_KEYS; export -p > "$data/env.new"); mv "$data/env.new" "$data/env"
     restart_site; start_site; with_settings ./keys.py forgotten "$data/cookies" >> "$data/$run.txt" 2>&1 || result=1
 
+    cat "$data/rollback.txt" >> "$data/$run.txt"
     head -1 "$data/$run.txt"; grep -v '^ok\|^==\|^$\|^all passed\|failed$' "$data/$run.txt" | head -60; grep -c '^ok' "$data/$run.txt" | sed 's/$/ checks passed/'
     grep -iE 'error|panic' "$data/serve.log" | grep -v ' \[[0-9]*\]: ' | cut -c1-250 | sort | uniq -c | head -5
     restart_site
