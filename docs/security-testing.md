@@ -100,7 +100,7 @@ A review on 16 December 2026, by the author's own tools rather than someone outs
 - **Rules about who may log in** that are in your own PHP code, such as a middleware or an extra condition on the login form, don't apply in Rust and Go. Put them in the view of allowed users. PHP refuses to start with a global scope that Rust and Go don't know, but it can't see other code.
 - **Changing a password in PHP** keeps the current session only if the user model is saved. A query such as `User::where(...)->update(...)` tells nobody, so it ends that session as well.
 - **User IDs** must be numbers, UUIDs or ULIDs. PHP refuses to start with another kind.
-- **In Go, "remember me" expiry** needs `auth.Session` added to `m.Web` with `Append`, after this package's own middleware. Otherwise an expired cookie logs in again.
+- **In Go, "remember me" expiry** needs `auth.Session` added to `m.Web` with `Append`, after this package's own middleware. Prepended, it makes logged-in requests fail and logs the session out. In a group that this package's middleware doesn't reach, an expired cookie logs in again.
 
 ## Before production use
 

@@ -36,7 +36,10 @@ fn damage_value(value: &mut Value, random: &mut Random) {
                     0 => drop(map.remove(&key)),
                     1 => {
                         let copy = map[&key].clone();
-                        map.insert(random.pick(&["", "0", "web", "errors", "default", "_auth", "a.b"]).to_owned(), copy);
+                        map.insert(
+                            random.pick(&["", "0", "web", "errors", "default", "_auth", "a.b"]).to_owned(),
+                            copy,
+                        );
                     }
                     _ => damage_value(&mut map[&key], random),
                 }
@@ -50,8 +53,21 @@ fn damage_value(value: &mut Value, random: &mut Random) {
         }
     }
     let texts = [
-        "", "0", "1", "2", "01", " 1", "1\n", "1abc", "1e0", "+1", "-1", "9223372036854775807", "9223372036854775808",
-        "errors", "١",
+        "",
+        "0",
+        "1",
+        "2",
+        "01",
+        " 1",
+        "1\n",
+        "1abc",
+        "1e0",
+        "+1",
+        "-1",
+        "9223372036854775807",
+        "9223372036854775808",
+        "errors",
+        "١",
     ];
     *value = match random.below(10) {
         0 => Value::Null,

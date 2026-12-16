@@ -93,9 +93,7 @@ impl Store {
 }
 
 fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs().cast_signed())
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs().cast_signed())
 }
 
 fn idle_since(lifetime: Duration) -> i64 {
@@ -158,18 +156,12 @@ impl SessionStore for Store {
 
     async fn destroy_others(&self, user_id: &serde_json::Value, except: &str) -> laravel::Result<()> {
         let user_id = user_id.as_str().map_or_else(|| user_id.to_string(), str::to_owned);
-        self.sessions()?
-            .filter(col("user_id").eq(user_id) & col("id").ne(except))
-            .delete()
-            .await?;
+        self.sessions()?.filter(col("user_id").eq(user_id) & col("id").ne(except)).delete().await?;
         Ok(())
     }
 
     async fn collect_garbage(&self, lifetime: Duration) -> laravel::Result<()> {
-        self.sessions()?
-            .filter(col("last_activity").lt(idle_since(lifetime)))
-            .delete()
-            .await?;
+        self.sessions()?.filter(col("last_activity").lt(idle_since(lifetime))).delete().await?;
         Ok(())
     }
 }

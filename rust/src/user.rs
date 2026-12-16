@@ -37,9 +37,9 @@ impl UserIds {
             Self::Ulid => {
                 id.len() == 26
                     && id.starts_with(|first: char| ('0'..='7').contains(&first))
-                    && id.bytes().all(|letter| {
-                        letter.is_ascii_alphanumeric() && !b"ilou".contains(&letter.to_ascii_lowercase())
-                    })
+                    && id
+                        .bytes()
+                        .all(|letter| letter.is_ascii_alphanumeric() && !b"ilou".contains(&letter.to_ascii_lowercase()))
             }
         }
     }

@@ -2,10 +2,13 @@ package harmony
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
 
+	"go.laravel.com/auth"
+	"go.laravel.com/session"
 	"go.laravel.com/web"
 )
 
@@ -17,6 +20,12 @@ const rememberCookie = "remember_web"
 type rememberExpiry struct{}
 
 func (rememberExpiry) Handle(r *web.Request, next web.Next) *web.Response {
+	if loggedInFirst(r) {
+		// The cookie may already have logged someone in, expired or not.
+		r.Session().Invalidate()
+
+		return web.Fail(errWrongOrder)
+	}
 	r.SetCookies(slices.DeleteFunc(slices.Clone(r.Cookies()), func(c *http.Cookie) bool {
 		return c.Name == rememberCookie && !remembers(c.Value, time.Now())
 	}))
@@ -33,6 +42,21 @@ func (rememberExpiry) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return res
+}
+
+var errWrongOrder = errors.New("harmony: auth.Session ran before the check of \"remember me\" expiry, so an expired cookie could log in: add it to m.Web with Append")
+
+// loggedInFirst reports whether auth.Session already ran and logged in the
+// session's user. A user set with auth.WithUser, as tests do, doesn't count,
+// since it isn't in the session.
+func loggedInFirst(r *web.Request) bool {
+	if !r.HasSession() {
+		return false
+	}
+	id := auth.ID(r.Context())
+	stored, _ := r.Session().Value[string](session.UserIDKey)
+
+	return id != "" && id == stored
 }
 
 // remembers reports whether a cookie says that it expires after now.
