@@ -21,6 +21,9 @@ class HarmonyGuard extends SessionGuard
 
     public const REMEMBER_COOKIE = 'remember_web';
 
+    /** Signed with a user's ID in place of an empty password hash. Rust and Go use the same text. */
+    public const NO_PASSWORD = 'harmony-no-password:';
+
     /** @var list<string> */
     protected array $fingerprintKeys = [];
 
@@ -66,10 +69,10 @@ class HarmonyGuard extends SessionGuard
 
     public function login(Authenticatable $user, $remember = false)
     {
-        $this->checked = true;
-
         // The app may have found this user itself, without asking whether they may log in.
+        // When they may not, the session's earlier login still has to be checked before user() returns it.
         if ($this->provider->retrieveById($user->getAuthIdentifier())) {
+            $this->checked = true;
             parent::login($user, $remember);
         }
     }
@@ -216,6 +219,18 @@ class HarmonyGuard extends SessionGuard
 
     protected function fingerprint(Authenticatable $user, string $key): string
     {
-        return hash_hmac('sha256', (string) $user->getAuthPassword(), $key);
+        return hash_hmac('sha256', self::signedPassword($user), $key);
+    }
+
+    /**
+     * What a login's signature covers: the password's hash, as Laravel Rust and Go sign it. Users without a
+     * password would all share one signature, so they each get a value made from their ID. It is no bcrypt
+     * hash, so no password matches it. Rust and Go use the same value.
+     */
+    public static function signedPassword(Authenticatable $user): string
+    {
+        $hash = (string) $user->getAuthPassword();
+
+        return $hash !== '' ? $hash : self::NO_PASSWORD.$user->getAuthIdentifier();
     }
 }

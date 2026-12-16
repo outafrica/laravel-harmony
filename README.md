@@ -94,6 +94,8 @@ laravel.Run(laravel.Options{
 })
 ```
 
+Keep `auth.Session` in `m.Web`, added with `Append`. This package checks the expiry of "remember me" cookies in a middleware of its own, which must run first.
+
 ## Rust
 
 ```bash

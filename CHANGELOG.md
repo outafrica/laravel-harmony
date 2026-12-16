@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (2026-12-16)
+
+- Gives each user without a password a signature of their own. Before, they all shared one, so anyone who could change the stored sessions could log in as another of them
+- Checks the session's login after PHP refuses an `Auth::login()`, so a session that had ended no longer counts for the rest of that request
+- Makes Rust's `Sanctum::can` and `Passport::can` refuse tokens of deleted users and of users the allowed-users view leaves out
+- Says in the README that Go's `auth.Session` must be added to `m.Web` with `Append`, so the expiry of "remember me" cookies is checked first
+- Corrects SECURITY.md, which still said that "remember me" cookies have no expiry date on the server
+
 ## 0.1.0 (2026-12-16)
 
 - Shares sessions and logins between Laravel apps in PHP, Rust and Go

@@ -6,6 +6,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redis;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,6 +56,23 @@ class SharedLoginTest extends SharedLoginTestCase
         $this->store(json_encode(['_auth' => ['web' => $forge(['id' => '1', 'fingerprint' => $this->fingerprint()])]]));
 
         $this->assertSame('guest', $this->send('GET', '/'));
+    }
+
+    public function test_users_without_a_password_do_not_share_a_signature(): void
+    {
+        DB::table('users')->update(['password' => '']);
+        $this->send('POST', '/login-as/1');
+        $login = json_decode($this->stored(), true)['_auth']['web'];
+
+        $this->assertSame(hash_hmac('sha256', 'harmony-no-password:1', Crypt::getKey()), $login['fingerprint']);
+        $this->assertSame('amina@example.test', $this->send('GET', '/'));
+        $this->store(json_encode(['_auth' => ['web' => ['id' => '2'] + $login]]));
+        $this->assertSame('guest', $this->send('GET', '/'));
+
+        // As Rust and Go sign it.
+        $this->store(json_encode(['_auth' => ['web' => ['id' => '2', 'fingerprint' => hash_hmac('sha256', 'harmony-no-password:2', Crypt::getKey())]]]));
+        $this->assertSame('brian@example.test', $this->send('GET', '/'));
+        $this->assertSame('no', $this->send('POST', '/login'));
     }
 
     public function test_a_password_change_ends_sessions_and_remember_cookies(): void

@@ -92,7 +92,22 @@ var _ auth.Authenticatable = HostUser{}
 
 func (HostUser) TableName() string        { return "users" }
 func (u HostUser) AuthIdentifier() string { return string(u.ID) }
-func (u HostUser) AuthPassword() string   { return u.Password }
+
+// AuthPassword is what Laravel Go signs a login with: the password's hash. Users
+// without a password would all share one signature, so they each get a value
+// made from their ID. It is no bcrypt hash, so no password matches it. PHP and
+// Rust use the same value.
+func (u HostUser) AuthPassword() string {
+	if u.Password == "" {
+		return noPassword + string(u.ID)
+	}
+
+	return u.Password
+}
+
+// noPassword is signed with a user's ID in place of an empty password hash.
+const noPassword = "harmony-no-password:"
+
 func (u HostUser) AuthRememberToken() string {
 	if u.RememberToken == nil {
 		return ""
