@@ -6,7 +6,7 @@ It is not for production until every gate at the end is met.
 
 ## Design rules
 
-1. **A user ID alone never logs anyone in.** Every request also checks a signature of the user's current password, made with `APP_KEY`.
+1. **A user ID alone never logs anyone in.** Every request also checks a signature of the user's current password, made with `APP_KEY`. A user without a password is signed with their ID in its place, so no two users share a signature.
 2. **No PHP serialization.** Sessions are plain JSON. The PHP package refuses to start with `session.serialization` set to `php`, because a forged session could then create PHP objects.
 3. **A logged-out session stays gone.** A request that was already running cannot save it again.
 4. **Anything unexpected means "guest".** A damaged or unknown session never logs anyone in and never crashes a page.
@@ -86,12 +86,21 @@ While being written, the PHP test found four mistakes, which are fixed:
 - After refusing a login, the new session had no CSRF token, so the visitor's first form failed.
 - PHP read a key named `_auth.web`, which Rust and Go ignore, so they could disagree about who was logged in. It still needed a valid signature.
 
+## Found in review
+
+A review on 16 December 2026, by the author's own tools rather than someone outside the project, found these. They are fixed in 0.1.1:
+
+- **Users without a password all had the same signature,** because Laravel Rust and Go sign only the password's hash. Anyone who could change the stored sessions could then swap one such user's ID for another's. Each now gets a value made from their ID.
+- **In PHP, an `Auth::login()` that was refused** marked the request's login as checked. A session that should no longer count, such as one from before a password change, then counted for the rest of that request.
+- **Rust's `Sanctum::can` and `Passport::can`** let through tokens of deleted users, and of users the allowed-users view leaves out, on routes without the guard. They now look the user up too.
+
 ## Known limits
 
 - **Lost updates:** when two requests save the same session at once, the last one wins. Laravel has the same behaviour today.
 - **Rules about who may log in** that are in your own PHP code, such as a middleware or an extra condition on the login form, don't apply in Rust and Go. Put them in the view of allowed users. PHP refuses to start with a global scope that Rust and Go don't know, but it can't see other code.
 - **Changing a password in PHP** keeps the current session only if the user model is saved. A query such as `User::where(...)->update(...)` tells nobody, so it ends that session as well.
 - **User IDs** must be numbers, UUIDs or ULIDs. PHP refuses to start with another kind.
+- **In Go, "remember me" expiry** needs `auth.Session` added to `m.Web` with `Append`, after this package's own middleware. Otherwise an expired cookie logs in again.
 
 ## Before production use
 

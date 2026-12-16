@@ -53,6 +53,16 @@ class AllowedUsersTest extends SharedLoginTestCase
         $this->assertSame('amina@example.test', $this->send('GET', '/'));
     }
 
+    public function test_a_refused_login_does_not_let_an_ended_session_count(): void
+    {
+        $this->send('POST', '/login');
+        User::find(1)->forceFill(['password' => 'changed elsewhere'])->saveQuietly();
+        $this->ban(2);
+
+        // The route asks for the user right after the refused login, before anything else checked the session.
+        $this->assertSame('guest', $this->send('POST', '/login-as/2'));
+    }
+
     public function test_code_that_logs_in_a_banned_user_itself_logs_nobody_in(): void
     {
         $this->ban(2);

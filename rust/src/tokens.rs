@@ -340,11 +340,16 @@ impl<T> TokenCan<T> {
 }
 
 impl<T: Tokens> Middleware for TokenCan<T> {
-    /// Looks the token up itself, so it is safe even without the guard before it.
+    /// Looks the token and its user up itself, so it is safe even without the guard before it.
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let token = match request.bearer_token() {
             Some(text) => container::resolve::<T>().await?.find(text).await?,
             None => None,
+        };
+        // A deleted user's token, or one of a user the allowed-users view leaves out, lets no one in.
+        let token = match token {
+            Some(token) if HostUsers.find(&token.user_id).await?.is_some() => Some(token),
+            _ => None,
         };
         match token {
             None => Err(laravel::abort_with(401, "Unauthenticated.")),

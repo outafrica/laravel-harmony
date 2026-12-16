@@ -142,6 +142,23 @@ pub struct HostUser {
     pub remember_token: Option<RememberToken>,
 }
 
+/// Signed with a user's ID in place of an empty password hash. PHP and Go use the same text.
+const NO_PASSWORD: &str = "harmony-no-password:";
+
+/// Laravel Rust signs a login with the user's password hash. Users without a password would all share
+/// one signature, so they each get a value made from their ID. It is no bcrypt hash, so no password
+/// matches it.
+fn sign_without_password(mut user: HostUser) -> HostUser {
+    if let Some(stand_in) = stand_in(&user.id, user.password.as_str()) {
+        user.password = stand_in.into();
+    }
+    user
+}
+
+fn stand_in(id: &UserId, password: &str) -> Option<String> {
+    password.is_empty().then(|| format!("{NO_PASSWORD}{}", id.0))
+}
+
 /// `HARMONY_ALLOWED_USERS`: the view or table that lists who may log in. Without it, a view named
 /// `DEFAULT_VIEW` still counts.
 static ALLOWED: OnceLock<Option<String>> = OnceLock::new();
@@ -180,14 +197,14 @@ impl HostUsers {
     async fn first(column: &str, value: impl Into<Value<'static>>) -> laravel::Result<Option<HostUser>> {
         let query = HostUser::query().filter(col(column).eq(value.into()));
         if let Some(rules) = RULES.get() {
-            return Self::allowed(query, rules).first().await;
+            return Ok(Self::allowed(query, rules).first().await?.map(sign_without_password));
         }
         let rules = Rules::read().await?;
         let user = Self::allowed(query, &rules).first().await?;
         // Only now, because a broken view must stay an error.
         let _ = RULES.set(rules);
 
-        Ok(user)
+        Ok(user.map(sign_without_password))
     }
 
     fn allowed(mut query: Builder<HostUser>, rules: &Rules) -> Builder<HostUser> {
@@ -226,6 +243,15 @@ impl UserProvider for HostUsers {
 #[cfg(test)]
 mod tests {
     use super::UserIds::{Number, Ulid, Uuid};
+    use super::{UserId, stand_in};
+
+    #[test]
+    fn users_without_a_password_are_signed_with_their_id() {
+        let id = |id: &str| UserId(id.to_owned());
+        assert_eq!(stand_in(&id("1"), "$2y$12$hash"), None);
+        assert_eq!(stand_in(&id("1"), "").as_deref(), Some("harmony-no-password:1"));
+        assert_eq!(stand_in(&id("2"), "").as_deref(), Some("harmony-no-password:2"));
+    }
 
     #[test]
     fn only_exact_ids_are_accepted() {

@@ -29,3 +29,18 @@ func TestOnlyExactIDsAreAccepted(t *testing.T) {
 		t.Error("accepted an unknown kind")
 	}
 }
+
+func TestUsersWithoutAPasswordAreSignedWithTheirID(t *testing.T) {
+	for _, try := range []struct {
+		user HostUser
+		want string
+	}{
+		{HostUser{ID: "1", Password: "$2y$12$hash"}, "$2y$12$hash"},
+		{HostUser{ID: "1"}, "harmony-no-password:1"},
+		{HostUser{ID: "2"}, "harmony-no-password:2"},
+	} {
+		if got := try.user.AuthPassword(); got != try.want {
+			t.Errorf("%+v: got %q, want %q", try.user.ID, got, try.want)
+		}
+	}
+}

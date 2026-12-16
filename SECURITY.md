@@ -10,6 +10,7 @@ This is an early version and has not had an outside security review. Do not use 
 
 ## Known limits
 
-- **"Remember me" cookies have no expiry date on the server.** Laravel Rust and Go 0.3 leave it out, so a copied cookie works until the user logs out or changes their password.
+- **In Go, "remember me" expiry needs `auth.Session` added after this package.** Add it to `m.Web` with `Append`, as the README shows. Prepended, or in another group, it reads the cookie before the expiry is checked, so an expired cookie works again.
+- **Users without a password** are signed with their ID in place of a password hash. No two users share a signature, but their sessions end only when they log out, since there is no password to change.
 - **When two requests save the same session at once,** the last one wins. Laravel does the same.
 - **Changing a password in PHP** also logs out that user's current session, unless the app calls `Auth::logoutOtherDevices()` or logs them in again.
