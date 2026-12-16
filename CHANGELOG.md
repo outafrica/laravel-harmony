@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-16)
 
 - Shares sessions and logins between Laravel apps in PHP, Rust and Go
 - Keeps sessions in SQLite, MySQL, PostgreSQL or Redis
