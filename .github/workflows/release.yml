@@ -97,6 +97,10 @@ jobs:
           case $VERSION in 0.*|*-*) early=--prerelease ;; *) early= ;; esac
           awk -v v="$VERSION" '/^## /{show = ($2 == v); next} show' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" $early
+      - name: Wait for Packagist
+        env:
+          VERSION: ${{ inputs.version }}
+        run: .github/check-packagist.sh
       - name: Tell Go about the new version
         env:
           VERSION: ${{ inputs.version }}
