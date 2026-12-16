@@ -22,6 +22,8 @@ struct Module {
 #[derive(Deserialize)]
 struct Routes {
     prefix: String,
+    #[serde(default)]
+    also: Vec<String>,
 }
 
 /// The session cookie passes through untouched. This runs before the `web` group, so this app never
@@ -39,9 +41,13 @@ impl ForwardToModules {
             .filter_map(|folder| fs::read(folder.ok()?.path().join("module.json")).ok())
             .map(|json| serde_json::from_slice::<Module>(&json).expect("a valid module.json"))
             .filter_map(|module| match module.language.as_str() {
-                "go" => Some((module.routes.prefix, 8702)),
-                "php" => Some((module.routes.prefix, 8703)),
+                "go" => Some((module.routes, 8702)),
+                "php" => Some((module.routes, 8703)),
                 _ => None,
+            })
+            .flat_map(|(routes, port)| {
+                let api = format!("api/{}", routes.prefix);
+                routes.also.into_iter().chain([routes.prefix, api]).map(move |prefix| (prefix, port))
             })
             .collect();
 
@@ -51,8 +57,12 @@ impl ForwardToModules {
 
 impl Middleware for ForwardToModules {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let prefix = request.path().split('/').nth(1).unwrap_or_default();
-        let Some(port) = self.ports.get(prefix).copied() else {
+        let mut parts = request.path().split('/').skip(1);
+        let prefix = match parts.next().unwrap_or_default() {
+            "api" => format!("api/{}", parts.next().unwrap_or_default()),
+            prefix => prefix.to_owned(),
+        };
+        let Some(port) = self.ports.get(&prefix).copied() else {
             return Ok(next.run(request).await);
         };
 

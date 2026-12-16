@@ -2,8 +2,9 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
-use laravel::auth::{Authenticatable, RememberToken};
-use laravel::db::{Decode, Row, Value};
+use laravel::auth::{Authenticatable, RememberToken, UserProvider};
+use laravel::container;
+use laravel::db::{self, Builder, DatabaseManager, Decode, Row, Value, col, values};
 use laravel::hash::PasswordHash;
 use laravel::model::{KeySource, ModelKey, model};
 use laravel::str::Uuid;
@@ -139,6 +140,87 @@ pub struct HostUser {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+}
+
+/// `HARMONY_ALLOWED_USERS`: the view or table that lists who may log in. Without it, a view named
+/// `DEFAULT_VIEW` still counts.
+static ALLOWED: OnceLock<Option<String>> = OnceLock::new();
+
+const DEFAULT_VIEW: &str = "harmony_allowed_users";
+
+pub(crate) fn allow(users: Option<String>) {
+    let _ = ALLOWED.set(users);
+}
+
+/// Which users may log in, as the database showed at the first lookup.
+struct Rules {
+    soft_deletes: bool,
+    allowed: Option<String>,
+}
+
+static RULES: OnceLock<Rules> = OnceLock::new();
+
+impl Rules {
+    async fn read() -> laravel::Result<Self> {
+        let database = container::resolve::<DatabaseManager>().await?.default_connection()?;
+        let mut allowed = ALLOWED.get().cloned().flatten();
+        if allowed.is_none() && database.schema().has_column(DEFAULT_VIEW, "id").await? {
+            allowed = Some(DEFAULT_VIEW.to_owned());
+        }
+        Ok(Self { soft_deletes: database.schema().has_column("users", "deleted_at").await?, allowed })
+    }
+}
+
+/// Finds the host's users, and leaves out those that PHP only marked as deleted and those that the
+/// view of allowed users doesn't list. Register it with `auth.session::<HostUsers>()`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HostUsers;
+
+impl HostUsers {
+    async fn first(column: &str, value: impl Into<Value<'static>>) -> laravel::Result<Option<HostUser>> {
+        let query = HostUser::query().filter(col(column).eq(value.into()));
+        if let Some(rules) = RULES.get() {
+            return Self::allowed(query, rules).first().await;
+        }
+        let rules = Rules::read().await?;
+        let user = Self::allowed(query, &rules).first().await?;
+        // Only now, because a broken view must stay an error.
+        let _ = RULES.set(rules);
+
+        Ok(user)
+    }
+
+    fn allowed(mut query: Builder<HostUser>, rules: &Rules) -> Builder<HostUser> {
+        if rules.soft_deletes {
+            query = query.filter(col("deleted_at").is_null());
+        }
+        if let Some(view) = &rules.allowed {
+            query = query.filter(col("id").is_in(db::table(view.as_str()).select(["id"])));
+        }
+        query
+    }
+}
+
+impl UserProvider for HostUsers {
+    type User = HostUser;
+
+    async fn find(&self, id: &UserId) -> laravel::Result<Option<HostUser>> {
+        Self::first("id", id.clone()).await
+    }
+
+    async fn find_for_login(&self, login: &str) -> laravel::Result<Option<HostUser>> {
+        Self::first("email", login.to_owned()).await
+    }
+
+    async fn update_password(&self, user: &HostUser, password: &PasswordHash) -> laravel::Result<()> {
+        db::table("users").filter(col("id").eq(&user.id)).update(values! { password: password }).await?;
+        Ok(())
+    }
+
+    async fn update_remember_token(&self, user: &HostUser, token: &str) -> laravel::Result<()> {
+        db::table("users").filter(col("id").eq(&user.id)).update(values! { remember_token: token }).await?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

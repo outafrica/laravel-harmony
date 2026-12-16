@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
@@ -13,9 +15,17 @@ use Laravel\Passport\HasApiTokens;
  */
 class PassportUser extends Authenticatable implements OAuthenticatable
 {
-    use HasApiTokens, HasUuids;
+    use HasApiTokens, HasUuids, SoftDeletes;
 
     protected $table = 'users';
+
+    /** Only the table with number IDs has deleted_at. A real app leaves this out. */
+    public static function bootSoftDeletes(): void
+    {
+        if (config('harmony.user_ids') === 'number') {
+            static::addGlobalScope(new SoftDeletingScope);
+        }
+    }
 
     public function uniqueIds()
     {

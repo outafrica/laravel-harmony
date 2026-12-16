@@ -96,6 +96,13 @@ try:
         check(f"from {lang}: a compressed page stays compressed", ZIPPED in body and "content-encoding: gzip" in lines, str(body))
         check(f"from {lang}: its own headers arrive, but not those of the inner connection", "x-own: kept" in lines and (MAIN == "php" or "x-private: 1" not in lines), str(lines))
 
+        for url in [f"/api{path}/x", *(["/oauth/token", "/sanctum/csrf-cookie"] if lang == "php" else [])]:
+            send(f"GET {url} HTTP/1.1", HOST, "Connection: close", "Authorization: Bearer 1|a+b/c=")
+            check(f"to {lang}: {url} is passed on with its token", [(r[1], [v for k, v in r[2] if k == "authorization"]) for r in received] == [(url, ["Bearer 1|a+b/c="])], str(received))
+        for url in (f"/api{path}s", "/api", "/api//x", f"/other{path}"):
+            send(f"GET {url} HTTP/1.1", HOST, "Connection: close")
+            check(f"to {lang}: {url} is not", not received, str([r[:2] for r in received]))
+
         content = bytes(range(256)) * 4000
         send(f"POST {path}/x HTTP/1.1", HOST, "Connection: close", "Content-Type: application/octet-stream", f"Content-Length: {len(content)}", body=content)
         check(f"to {lang}: a body arrives byte for byte", [(r[0], r[3] == content) for r in received] == [("POST", True)], str([(r[0], len(r[3])) for r in received]))

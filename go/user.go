@@ -10,6 +10,8 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
 )
 
 // userIDs is how the host's users table numbers its rows: number, uuid or
@@ -101,12 +103,75 @@ func (u HostUser) AuthRememberToken() string {
 
 type users struct{ auth.ModelUsers[HostUser] }
 
-func (u users) Find(ctx context.Context, id string) (*HostUser, error) {
+// allowedUsers is HARMONY_ALLOWED_USERS: the view or table that lists who may
+// log in. Without it, a view named defaultView still counts.
+var allowedUsers string
+
+const defaultView = "harmony_allowed_users"
+
+// rules says which users may log in, as the database showed at the first lookup.
+type rules struct {
+	softDeletes bool
+	allowed     string
+}
+
+var known atomic.Pointer[rules]
+
+func readRules(ctx context.Context) (*rules, error) {
+	found := &rules{allowed: allowedUsers}
+	var err error
+	if found.softDeletes, err = schema.HasColumn(ctx, "users", "deleted_at"); err != nil || found.allowed != "" {
+		return found, err
+	}
+	if has, err := schema.HasColumn(ctx, defaultView, "id"); err != nil {
+		return nil, err
+	} else if has {
+		found.allowed = defaultView
+	}
+
+	return found, nil
+}
+
+// first finds a user, and leaves out those that PHP only marked as deleted and
+// those that the view of allowed users doesn't list.
+func first(ctx context.Context, column string, value any) (*HostUser, error) {
+	rules := known.Load()
+	if rules == nil {
+		var err error
+		if rules, err = readRules(ctx); err != nil {
+			return nil, err
+		}
+	}
+	query := db.Table("users").Select("id", "name", "email", "password", "remember_token").Where(column, "=", value)
+	if rules.softDeletes {
+		query = query.WhereNull("deleted_at")
+	}
+	if rules.allowed != "" {
+		query = query.WhereIn("id", db.Table(rules.allowed).Select("id"))
+	}
+	user, err := query.First[HostUser](ctx)
+	found, err := auth.Found(&user, err)
+	if err == nil {
+		known.Store(rules)
+	}
+
+	return found, err
+}
+
+func (users) Find(ctx context.Context, id string) (*HostUser, error) {
 	if !validID(id) {
 		return nil, nil
 	}
 
-	return u.ModelUsers.Find(ctx, id)
+	return first(ctx, "id", UserID(id))
+}
+
+func (users) FindForLogin(ctx context.Context, login string) (*HostUser, error) {
+	return first(ctx, "email", login)
+}
+
+func (users) FindByEmail(ctx context.Context, email string) (*HostUser, error) {
+	return first(ctx, "email", email)
 }
 
 // Users finds the host's users, for laravel.Options.Users.

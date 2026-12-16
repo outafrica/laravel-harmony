@@ -12,7 +12,7 @@ use laravel::config::{Config, Env};
 use laravel::console::{Console, clap};
 use laravel::container::{Container, Inject, Registrar};
 use laravel::db::{DatabaseManager, Migrations};
-use laravel::foundation::{Providers, ServiceProvider};
+use laravel::foundation::ServiceProvider;
 use laravel_database::db::migrations::Migrator;
 
 /// The modules written in Rust, by the names of their folders.
@@ -29,7 +29,6 @@ impl Modules {
 
 /// A [`ServiceProvider`] of any type.
 trait Module: Send + Sync {
-    fn providers(&self, providers: &mut Providers);
     fn config(&self, config: &mut Config, env: &Env);
     fn register(&self, app: &mut Registrar);
     fn boot<'a>(
@@ -39,10 +38,6 @@ trait Module: Send + Sync {
 }
 
 impl<P: ServiceProvider> Module for P {
-    fn providers(&self, providers: &mut Providers) {
-        ServiceProvider::providers(self, providers);
-    }
-
     fn config(&self, config: &mut Config, env: &Env) {
         ServiceProvider::config(self, config, env);
     }
@@ -63,12 +58,6 @@ impl<P: ServiceProvider> Module for P {
 struct ModuleMigrations(BTreeMap<&'static str, Migrations>);
 
 impl ServiceProvider for Modules {
-    fn providers(&self, providers: &mut Providers) {
-        for (_, module) in &self.0 {
-            module.providers(providers);
-        }
-    }
-
     fn config(&self, config: &mut Config, env: &Env) {
         for (_, module) in &self.0 {
             module.config(config, env);
@@ -226,11 +215,15 @@ impl Target {
                 ))),
             };
         };
-        if console.confirm_to_proceed(self.force).await? {
-            Ok(ControlFlow::Continue(migrations))
-        } else {
-            Ok(ControlFlow::Break(1))
+        if !self.force && laravel::config().app.env.is_production() {
+            console.warn("The application is in production.");
+            let question = "Are you sure you want to run this command?";
+            if !console.confirm(question).default(false).await? {
+                console.info("Command cancelled.");
+                return Ok(ControlFlow::Break(1));
+            }
         }
+        Ok(ControlFlow::Continue(migrations))
     }
 
     /// Run the same command in the companion that has the module, which asks in production and

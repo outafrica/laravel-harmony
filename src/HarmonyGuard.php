@@ -67,16 +67,33 @@ class HarmonyGuard extends SessionGuard
     public function login(Authenticatable $user, $remember = false)
     {
         $this->checked = true;
-        parent::login($user, $remember);
+
+        // The app may have found this user itself, without asking whether they may log in.
+        if ($this->provider->retrieveById($user->getAuthIdentifier())) {
+            parent::login($user, $remember);
+        }
     }
 
     public function logoutOtherDevices(#[\SensitiveParameter] $password)
     {
         parent::logoutOtherDevices($password);
 
-        // The password hash changed, so sign this session again to keep it.
         if ($this->user) {
-            $this->session->put(self::FINGERPRINT_KEY, $this->fingerprint($this->user, $this->fingerprintKeys[0]));
+            $this->passwordChanged($this->user);
+        }
+    }
+
+    /** Signs this session again when its own user changes their password. Their other sessions end. */
+    public function passwordChanged(Authenticatable $user): void
+    {
+        $id = (string) $user->getAuthIdentifier();
+        if ((string) $this->user?->getAuthIdentifier() !== $id || $this->session->get(self::ID_KEY) !== $id) {
+            return;
+        }
+
+        $this->session->put(self::FINGERPRINT_KEY, $this->fingerprint($user, $this->fingerprintKeys[0]));
+        if ($this->recaller()) {
+            $this->queueRecallerCookie($user);
         }
     }
 

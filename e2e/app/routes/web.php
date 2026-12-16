@@ -30,6 +30,11 @@ Route::post('/logout-others', function (Request $request) {
 
     return redirect('/');
 });
+Route::post('/password', function (Request $request) {
+    $request->user()->update(['password' => $request->input('password')]);
+
+    return redirect('/');
+});
 Route::post('/note', function (Request $request) {
     $request->session()->put('note', 'written by php');
     $request->session()->flash('status', 'flashed by php');

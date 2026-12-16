@@ -1,7 +1,7 @@
 //! The Payments module, written in Rust.
 
-use laravel_harmony::HostUser;
-use laravel::auth::Auth;
+use laravel_harmony::{HostUser, Passport, Sanctum};
+use laravel::auth::{Auth, Authenticate, Authenticated};
 use laravel::console::{Console, command};
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
@@ -29,6 +29,18 @@ impl ServiceProvider for PaymentsServiceProvider {
             route.put("/payments/name", name);
             route.post("/payments/upload", upload);
         });
+        app.routing().api(|route| {
+            route.get("/payments/sanctum", email).middleware(Authenticate::via::<Sanctum>());
+            route
+                .get("/payments/sanctum/write", email)
+                .middleware(Authenticate::via::<Sanctum>())
+                .middleware(Sanctum::can(["read", "write"]));
+            route.get("/payments/passport", email).middleware(Authenticate::via::<Passport>());
+            route
+                .get("/payments/passport/write", email)
+                .middleware(Authenticate::via::<Passport>())
+                .middleware(Passport::can(["read", "write"]));
+        });
     }
 }
 
@@ -43,6 +55,10 @@ pub async fn show(auth: Auth<HostUser>, session: Session) -> laravel::Result<Htm
          <p id=user>{}</p><p id=note>{}</p><p id=status>{}</p><p id=error>{}</p><form>{}</form><a href=/>Home</a>",
         escape(&user), escape(&note), escape(&status), escape(&error), laravel::session::csrf_field()?.as_str(),
     )))
+}
+
+pub async fn email(user: Authenticated<HostUser>) -> String {
+    user.email.clone()
 }
 
 fn escape(text: &str) -> String {

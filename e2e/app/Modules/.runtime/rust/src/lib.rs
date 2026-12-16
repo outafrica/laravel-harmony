@@ -1,10 +1,10 @@
 //! The Rust companion. Generated from the enabled Rust modules.
 
-use laravel_harmony::{HostUser, HarmonyServiceProvider};
+use laravel_harmony::{HarmonyServiceProvider, HostUsers};
 use modules::Modules;
 use laravel::config::database::ConnectionConfig;
 use laravel::foundation::ApplicationBuilder;
-use laravel::{Application, model};
+use laravel::Application;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -25,7 +25,7 @@ pub fn configure() -> ApplicationBuilder {
             );
         })
         .with_auth(|auth, _| {
-            auth.session::<model::Users<HostUser>>();
+            auth.session::<HostUsers>();
         })
         .with_middleware(|middleware, _| {
             middleware.trust_proxies(["127.0.0.1"]);

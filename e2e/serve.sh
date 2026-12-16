@@ -23,6 +23,10 @@ case ${DB_CONNECTION:-sqlite} in
     mysql) database="mysql://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_DATABASE" ;;
     pgsql) database="postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_DATABASE?sslmode=disable" ;;
 esac
+# Passport's keys. Rust and Go only get the public one. Sanctum's tokens last 600 minutes here.
+export SANCTUM_EXPIRATION=600
+# A view that leaves out banned users. Only the runs with number IDs have it.
+[ "${HARMONY_USER_IDS:-number}" = number ] && export HARMONY_ALLOWED_USERS=${HARMONY_ALLOWED_USERS:-harmony_allowed_users}
 redis="redis://${REDIS_HOST:-127.0.0.1}:${REDIS_PORT:-6379}"
 driver=${SESSION_DRIVER:-harmony}
 # Each program runs in its own folder. In the PHP app's folder, Rust and Go would read its .env,
@@ -32,7 +36,7 @@ run() ( # language program-and-arguments
     case $language in rust) port=8701 ;; go) port=8702 ;; php) port=8703 ;; esac
     [ "$language" = "$main" ] && port=8700
     environment=${E2E_ENV:-local} prohibit=${PROHIBIT_DESTRUCTIVE_COMMANDS:-false}
-    previous=$APP_PREVIOUS_KEYS encrypt=${SESSION_ENCRYPT:-false} ids=${HARMONY_USER_IDS:-number} connection=$SESSION_CONNECTION
+    previous=$APP_PREVIOUS_KEYS encrypt=${SESSION_ENCRYPT:-false} ids=${HARMONY_USER_IDS:-number} connection=$SESSION_CONNECTION timezone=$HARMONY_TIMEZONE allowed=$HARMONY_ALLOWED_USERS db_timezone=$HARMONY_DATABASE_TIMEZONE
     db_connection=${DB_CONNECTION:-sqlite} db_host=$DB_HOST db_port=$DB_PORT db_database=${DB_DATABASE:-$app/database/database.sqlite}
     db_username=$DB_USERNAME db_password=$DB_PASSWORD redis_host=${REDIS_HOST:-127.0.0.1} redis_port=${REDIS_PORT:-6379}
     settings=$(export -p)
@@ -42,12 +46,18 @@ run() ( # language program-and-arguments
     export APP_NAME=Harmony APP_ENV=$environment PROHIBIT_DESTRUCTIVE_COMMANDS=$prohibit APP_DEBUG=false APP_KEY=$key APP_URL=http://127.0.0.1:8700
     export LOG_CHANNEL=stderr LOG_LEVEL=warn QUEUE_CONNECTION=sync BCRYPT_ROUNDS=10
     export SESSION_DRIVER=$driver SESSION_COOKIE=harmony_session SESSION_LIFETIME=120 SESSION_ENCRYPT=$encrypt HARMONY_USER_IDS=$ids
+    export SANCTUM_EXPIRATION=600 PASSPORT_PUBLIC_KEY=file://$app/storage/oauth-public.key
+    # Rust and Go find a view with the standard name themselves.
+    [ -n "$allowed" ] && { [ $language = php ] || [ "$allowed" != harmony_allowed_users ]; } && export HARMONY_ALLOWED_USERS=$allowed
+    [ -n "$timezone" ] && export HARMONY_TIMEZONE=$timezone
+    [ -n "$db_timezone" ] && export HARMONY_DATABASE_TIMEZONE=$db_timezone
     [ "$language" = "$main" ] && export MODULES_PATH=$app/Modules MODULES_RUNNER=$e2e/serve.sh E2E_SETTINGS=$settings
     [ -n "$previous" ] && export APP_PREVIOUS_KEYS=$previous
     [ -n "$connection" ] && export SESSION_CONNECTION=$connection
     case $language in
         php)
             cd "$app/Modules/.runtime/php"
+            export PASSPORT_PRIVATE_KEY=file://$app/storage/oauth-private.key
             export CACHE_STORE=array REDIS_HOST=$redis_host REDIS_PORT=$redis_port DB_CONNECTION=$db_connection DB_DATABASE=$db_database
             [ "$db_connection" = sqlite ] || export DB_HOST=$db_host DB_PORT=$db_port DB_USERNAME=$db_username DB_PASSWORD=$db_password
             [ -n "$connection" ] && export SESSION_DATABASE="$app/database/$connection.sqlite"

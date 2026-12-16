@@ -26,7 +26,10 @@ func forwardToModules(folder string) web.Middleware {
 	for _, file := range files {
 		var module struct {
 			Language string
-			Routes   struct{ Prefix string }
+			Routes   struct {
+				Prefix string
+				Also   []string
+			}
 		}
 		content, err := os.ReadFile(file)
 		if err == nil {
@@ -36,14 +39,20 @@ func forwardToModules(folder string) web.Middleware {
 			panic(err)
 		}
 		if port, ok := map[string]string{"rust": "8701", "php": "8703"}[module.Language]; ok {
-			companions[module.Routes.Prefix] = &url.URL{Scheme: "http", Host: "127.0.0.1:" + port}
+			for _, prefix := range append(module.Routes.Also, module.Routes.Prefix, "api/"+module.Routes.Prefix) {
+				companions[prefix] = &url.URL{Scheme: "http", Host: "127.0.0.1:" + port}
+			}
 		}
 	}
 	// The zero Proxy ignores HTTP_PROXY, which must not see these requests.
 	transport := &http.Transport{DisableCompression: true, MaxIdleConnsPerHost: 100}
 
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-		prefix, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		prefix, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		if prefix == "api" {
+			name, _, _ := strings.Cut(rest, "/")
+			prefix += "/" + name
+		}
 		companion, ok := companions[prefix]
 		if !ok {
 			return next(r)

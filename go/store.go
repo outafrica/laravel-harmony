@@ -23,6 +23,12 @@ func (*Package) Register(app *laravel.Registrar) error {
 	if err := setUserIDs(app.Env().String("HARMONY_USER_IDS", "number")); err != nil {
 		return err
 	}
+	if err := setTokens(app.Env()); err != nil {
+		return err
+	}
+	allowedUsers = app.Env().String("HARMONY_ALLOWED_USERS", "")
+	// Inside EncryptCookies, and outside the app's auth.Session.
+	app.Middleware(func(m *laravel.Middleware) { m.Web.Append(rememberExpiry{}) })
 	app.Migrations(db.Migration{Name: "2026_12_12_000000_create_harmony_sessions_table", Run: createTable})
 	config := app.Config().Session
 	codec := codec{encrypted: config.Encrypt}

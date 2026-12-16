@@ -1,11 +1,14 @@
 //! Lets Laravel Rust read and write sessions shared with Laravel PHP and Laravel Go.
 
+mod clock;
 mod codec;
 mod layout;
 #[cfg(test)]
 mod random_input;
 #[cfg(feature = "redis")]
 mod redis;
+mod remember;
+mod tokens;
 mod user;
 
 use std::sync::Arc;
@@ -17,35 +20,49 @@ use laravel::foundation::ServiceProvider;
 use laravel::session::{Identity, SessionStore, Write};
 
 use crate::codec::Codec;
-pub use crate::user::{HostUser, UserId, UserIds};
+pub use crate::tokens::{Passport, PassportKey, Sanctum, TokenCan, TokenSettings};
+pub use crate::user::{HostUser, HostUsers, UserId, UserIds};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 /// Registers the `harmony` session driver, which uses the database, and `harmony-redis`.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct HarmonyServiceProvider {
     /// How the host's users table numbers its rows.
     pub user_ids: UserIds,
+    /// The view or table whose `id` column lists who may log in, or `None` for everyone.
+    pub allowed_users: Option<String>,
+    /// For routes that accept the host's Sanctum or Passport tokens.
+    pub tokens: TokenSettings,
 }
 
 impl HarmonyServiceProvider {
-    /// Reads `HARMONY_USER_IDS` from the process environment.
+    /// Reads the settings that the README lists from the process environment.
     ///
     /// # Panics
     ///
-    /// Panics when the variable isn't `number`, `uuid` or `ulid`.
+    /// Panics when one of them isn't valid.
     #[must_use]
     pub fn from_env() -> Self {
         let user_ids = std::env::var("HARMONY_USER_IDS")
             .map_or_else(|_| Ok(UserIds::default()), |kind| kind.parse())
             .unwrap_or_else(|problem| panic!("{problem}"));
-        Self { user_ids }
+        let tokens = TokenSettings::from_env().unwrap_or_else(|problem| panic!("{problem}"));
+        let allowed_users = std::env::var("HARMONY_ALLOWED_USERS").ok().filter(|name| !name.is_empty());
+        Self { user_ids, allowed_users, tokens }
     }
 }
 
 impl ServiceProvider for HarmonyServiceProvider {
     fn register(&self, app: &mut Registrar) {
         self.user_ids.set();
+        user::allow(self.allowed_users.clone());
+        app.middleware().web(|web| {
+            web.prepend(remember::RememberExpiry);
+        });
+        app.instance(HostUsers);
+        app.instance(Sanctum(self.tokens.clone()));
+        app.instance(Passport(self.tokens.clone()));
         app.migrations().add(migrations());
         let codec = Codec { encrypted: app.config().session.encrypt };
         let connection = app.config().session.connection.clone();

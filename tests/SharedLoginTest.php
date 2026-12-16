@@ -3,105 +3,18 @@
 namespace LaravelHarmony\Tests;
 
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redis;
-use Illuminate\Support\Facades\Schema;
-use Laravel\Passport\ApiTokenCookieFactory;
-use LaravelHarmony\HarmonyServiceProvider;
-use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RedisException;
 use RuntimeException;
 
 /** Set SESSION_DRIVER=harmony-redis to run these against Redis. */
-class SharedLoginTest extends TestCase
+class SharedLoginTest extends SharedLoginTestCase
 {
-    protected string $database;
-
-    /** @var array<string, mixed> */
-    protected array $settings = [];
-
-    /** @var array<string, string> */
-    protected array $browser = [];
-
-    protected function setUp(): void
-    {
-        $this->database = tempnam(sys_get_temp_dir(), 'harmony');
-        parent::setUp();
-
-        $this->artisan('migrate')->assertSuccessful();
-        Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('email');
-            $table->string('password');
-            $table->rememberToken();
-            $table->timestamps();
-        });
-        foreach (['amina', 'brian'] as $name) {
-            (new User)->forceFill(['email' => "$name@example.test", 'password' => Hash::make('secret')])->save();
-        }
-    }
-
-    protected function tearDown(): void
-    {
-        parent::tearDown();
-        @unlink($this->database);
-    }
-
-    protected function getPackageProviders($app): array
-    {
-        return [HarmonyServiceProvider::class];
-    }
-
-    protected function defineEnvironment($app): void
-    {
-        $app['config']->set([
-            'app.key' => 'base64:'.base64_encode(str_repeat('a', 32)),
-            'auth.guards.web.driver' => 'harmony',
-            'auth.providers.users.model' => User::class,
-            'database.default' => 'sqlite',
-            'database.connections.sqlite.database' => $this->database,
-            'database.redis.options.prefix' => '',
-            'hashing.bcrypt.rounds' => 4,
-            'session.driver' => getenv('SESSION_DRIVER') ?: 'harmony',
-            'session.cookie' => 'harmony_session',
-            'session.serialization' => 'json',
-            'database.connections.down' => ['driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 1, 'database' => 'x', 'username' => 'x', 'password' => ''],
-            'database.redis.down' => ['host' => '127.0.0.1', 'port' => 1],
-            ...$this->settings,
-        ]);
-    }
-
-    protected function defineRoutes($router): void
-    {
-        // Not in the web group, so nothing but CheckPassportCookie looks at the session.
-        $router->get('/passport-cookie', fn (Request $request) => $request->cookies->has('laravel_token') ? 'kept' : 'dropped');
-        $router->middleware('web')->group(function ($router) {
-            $router->get('/', fn () => Auth::user()->email ?? 'guest');
-            $router->post('/login', fn (Request $request) => Auth::attempt(
-                ['email' => 'amina@example.test', 'password' => 'secret'], $request->boolean('remember'),
-            ) ? 'ok' : 'no');
-            $router->post('/logout', function (Request $request) {
-                Auth::logout();
-                $request->session()->invalidate();
-
-                return 'ok';
-            });
-            $router->middleware('auth.session')->get('/checked', fn () => Auth::user()->email ?? 'guest');
-            $router->post('/logout-others', function () {
-                Auth::logoutOtherDevices('secret');
-
-                return 'ok';
-            });
-        });
-    }
-
     public function test_a_login_is_stored_in_the_shared_layout(): void
     {
         $this->send('POST', '/login');
@@ -155,6 +68,29 @@ class SharedLoginTest extends TestCase
         $this->assertSame('guest', $this->send('GET', '/'));
     }
 
+    public function test_changing_your_own_password_keeps_only_this_session(): void
+    {
+        $this->send('POST', '/login', ['remember' => '1']);
+        $copy = $this->browser['remember_web'];
+        $this->send('POST', '/password/1');
+
+        $this->assertSame('amina@example.test', $this->send('GET', '/'));
+        $this->browser = ['remember_web' => $this->browser['remember_web']];
+        $this->assertSame('amina@example.test', $this->send('GET', '/'));
+        $this->browser = ['remember_web' => $copy];
+        $this->assertSame('guest', $this->send('GET', '/'));
+    }
+
+    public function test_changing_another_users_password_does_not_touch_this_session(): void
+    {
+        $this->send('POST', '/login');
+        $login = json_decode($this->stored(), true)['_auth'];
+        $this->send('POST', '/password/2');
+
+        $this->assertSame($login, json_decode($this->stored(), true)['_auth']);
+        $this->assertSame('amina@example.test', $this->send('GET', '/'));
+    }
+
     public function test_a_copied_session_is_useless_after_logout(): void
     {
         $this->send('POST', '/login');
@@ -184,7 +120,7 @@ class SharedLoginTest extends TestCase
         $this->send('POST', '/login', ['remember' => '1']);
         $good = json_decode($this->browser['remember_web'], true);
 
-        foreach ([['token' => 'x'], ['fingerprint' => 'x'], ['id' => '2'], ['id' => 1], ['expires' => time() - 1], ['expires' => null]] as $change) {
+        foreach ([['token' => 'x'], ['fingerprint' => 'x'], ['id' => '2'], ['id' => 1], ['expires' => time() - 1], ['expires' => null], ['expires' => 'soon']] as $change) {
             $this->browser = ['remember_web' => json_encode($change + $good)];
             $this->assertSame('guest', $this->send('GET', '/'), json_encode($change));
         }
@@ -252,6 +188,32 @@ class SharedLoginTest extends TestCase
         $this->send('GET', '/passport-cookie');
     }
 
+    #[DataProvider('timezones')]
+    public function test_it_refuses_to_start_when_rust_and_go_would_misread_token_dates(array $settings, ?string $problem): void
+    {
+        $this->settings = $settings + ['database.default' => 'elsewhere', 'session.connection' => 'testing'];
+        $this->settings['database.connections.elsewhere'] = ['driver' => 'mysql', 'database' => 'x', 'timezone' => $settings['mysql'] ?? null];
+        if ($problem) {
+            $this->expectExceptionMessage($problem);
+        }
+        $this->refreshApplication();
+
+        $this->assertNotNull(Auth::guard('web'));
+    }
+
+    public static function timezones(): array
+    {
+        return [
+            'UTC' => [[], null],
+            'the same' => [['app.timezone' => 'Africa/Nairobi', 'harmony.timezone' => 'Africa/Nairobi'], null],
+            'PHP has another' => [['app.timezone' => 'Africa/Nairobi'], 'Set HARMONY_TIMEZONE to "Africa/Nairobi"'],
+            'harmony has another' => [['harmony.timezone' => 'Africa/Nairobi'], 'Set HARMONY_TIMEZONE to "UTC"'],
+            'the same for MySQL' => [['mysql' => '+05:30', 'harmony.database_timezone' => '+05:30'], null],
+            'MySQL has one' => [['mysql' => '+05:30'], 'Set HARMONY_DATABASE_TIMEZONE to "+05:30"'],
+            'MySQL has none' => [['harmony.database_timezone' => '+05:30'], 'Remove HARMONY_DATABASE_TIMEZONE'],
+        ];
+    }
+
     public function test_encrypted_sessions_hide_the_data_and_refuse_plain_text(): void
     {
         $this->settings = ['session.encrypt' => true];
@@ -288,58 +250,5 @@ class SharedLoginTest extends TestCase
         $this->settings = ['harmony.user_ids' => 'uuid'];
         $this->expectException(RuntimeException::class);
         $this->send('GET', '/');
-    }
-
-    /** Sends a request to a fresh app, as a real server would, and keeps the cookies. */
-    protected function send(string $method, string $path, array $form = []): string
-    {
-        $this->refreshApplication();
-        $this->defaultCookies = [];
-        $response = $this->withoutExceptionHandling()->withCookies($this->browser)->call($method, $path, $form, $this->prepareCookiesForRequest());
-
-        foreach ($response->headers->getCookies() as $cookie) {
-            if ($cookie->isCleared()) {
-                unset($this->browser[$cookie->getName()]);
-            } elseif ($cookie->getName() !== 'XSRF-TOKEN') {
-                $this->browser[$cookie->getName()] = $response->getCookie($cookie->getName())->getValue();
-            }
-        }
-
-        return $response->getContent();
-    }
-
-    /** Laravel's tests encrypt each cookie they send, so leave that off here. */
-    protected function passportCookie(string $userId): string
-    {
-        return $this->app->make(ApiTokenCookieFactory::class)->make($userId, 'token')->getValue();
-    }
-
-    protected function usesRedis(): bool
-    {
-        return config('session.driver') === 'harmony-redis';
-    }
-
-    protected function redisKey(): string
-    {
-        return 'harmony_session:'.$this->browser['harmony_session'];
-    }
-
-    protected function stored(): string
-    {
-        return $this->usesRedis()
-            ? Redis::connection()->client()->get($this->redisKey())
-            : DB::table('harmony_sessions')->where('id', $this->browser['harmony_session'])->value('payload');
-    }
-
-    protected function store(string $payload): void
-    {
-        $this->usesRedis()
-            ? Redis::connection()->client()->setex($this->redisKey(), 600, $payload)
-            : DB::table('harmony_sessions')->where('id', $this->browser['harmony_session'])->update(['payload' => $payload]);
-    }
-
-    protected function fingerprint(int $id = 1): string
-    {
-        return hash_hmac('sha256', User::find($id)->password, Crypt::getKey());
     }
 }

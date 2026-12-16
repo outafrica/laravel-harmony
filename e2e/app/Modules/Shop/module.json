@@ -1,1 +1,1 @@
-{ "name": "Shop", "alias": "shop", "language": "php", "routes": { "prefix": "shop" }, "priority": 0, "providers": ["Modules\\Shop\\Providers\\ShopServiceProvider"] }
+{ "name": "Shop", "alias": "shop", "language": "php", "routes": { "prefix": "shop", "also": ["oauth", "sanctum"] }, "priority": 0, "providers": ["Modules\\Shop\\Providers\\ShopServiceProvider"] }
