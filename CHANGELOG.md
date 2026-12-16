@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Makes Go refuse a logged-in request when `auth.Session` runs before the check of "remember me" expiry, and logs that session out, instead of letting an expired cookie log in
+- Formats the Rust code with `cargo fmt`, which CI now checks
+
 ## 0.1.1 (2026-12-16)
 
 - Gives each user without a password a signature of their own. Before, they all shared one, so anyone who could change the stored sessions could log in as another of them

@@ -101,7 +101,8 @@ impl PassportKey {
         let der = STANDARD.decode(text).ok()?;
 
         // The key is wrapped in a note that says it is an RSA one. ring wants it without.
-        const RSA: [u8; 15] = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
+        const RSA: [u8; 15] =
+            [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
         let key = contents(0x30, &der)?.strip_prefix(&RSA)?;
         let key = contents(0x03, key)?.strip_prefix(&[0])?;
         contents(0x30, key)?;
@@ -222,7 +223,8 @@ impl Tokens for Sanctum {
             },
             None => (None, text),
         };
-        let hash: String = digest(&SHA256, secret.as_bytes()).as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
+        let hash: String =
+            digest(&SHA256, secret.as_bytes()).as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
         let row: Option<SanctumRow> = db::table("personal_access_tokens")
             .select(["id", "tokenable_type", "tokenable_id", "token", "abilities", "created_at", "expires_at"])
             .filter(match id {
@@ -298,7 +300,11 @@ impl std::fmt::Display for NoKey {
 
 impl std::error::Error for NoKey {}
 
-async fn user_of<T: Tokens>(tokens: &T, settings: &TokenSettings, request: &Request) -> laravel::Result<Option<HostUser>> {
+async fn user_of<T: Tokens>(
+    tokens: &T,
+    settings: &TokenSettings,
+    request: &Request,
+) -> laravel::Result<Option<HostUser>> {
     let Some(text) = request.bearer_token() else { return Ok(None) };
     let Some(token) = tokens.find(text).await? else { return Ok(None) };
     let user = HostUsers.find(&token.user_id).await?;
@@ -418,7 +424,10 @@ mod tests {
         let good = samples["good"].as_str().unwrap();
 
         let claims = read_passport_token(&key, good, 1500.0).unwrap();
-        assert_eq!((claims.jti.as_str(), claims.sub.as_str(), claims.scopes.as_slice()), ("t", "1", &["read".to_owned()][..]));
+        assert_eq!(
+            (claims.jti.as_str(), claims.sub.as_str(), claims.scopes.as_slice()),
+            ("t", "1", &["read".to_owned()][..])
+        );
         for (name, now) in [("too early", 1000.0), ("expired", 2000.5), ("long expired", 9999.0)] {
             assert!(read_passport_token(&key, good, now).is_none(), "{name}");
         }
