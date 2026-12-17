@@ -10,6 +10,6 @@ In short:
 
 ## Reporting
 
-Report behavior that breaks this code to the maintainer at **CONTACT TO BE ADDED BEFORE MERGING**. Reports are kept private.
+Report behavior that breaks this code to the maintainer at [george.jarviz@gmail.com](mailto:george.jarviz@gmail.com). Reports are kept private.
 
 The maintainer reviews every report, and may warn, temporarily ban or permanently ban someone, following the Contributor Covenant's enforcement guidelines. If the report is about the maintainer, say so, and it will be handed to someone outside the project.
