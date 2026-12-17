@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-17)
 
 - Makes Go refuse a logged-in request when `auth.Session` runs before the check of "remember me" expiry, and logs that session out, instead of letting an expired cookie log in
 - Formats the Rust code with `cargo fmt`, which CI now checks
