@@ -1,8 +1,11 @@
 # Laravel Harmony
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18273/badge)](https://www.bestpractices.dev/projects/18273)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/outafrica/laravel-harmony/badge)](https://scorecard.dev/viewer/?uri=github.com/outafrica/laravel-harmony)
+
 Share one login session between Laravel apps in PHP, Rust and Go. Log in to one, and the others know who you are.
 
-> **Early version, not for production.** It has not had an outside security review. See [SECURITY.md](SECURITY.md). It is not on Packagist or crates.io yet, so the install commands below work from the first release.
+> **Early version, not for production.** It has not had an outside security review. See [SECURITY.md](SECURITY.md).
 
 This is a community package. It is not made or endorsed by Laravel.
 
