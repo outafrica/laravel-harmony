@@ -233,7 +233,7 @@ jobs:
             echo
             echo '| Language | Lines |'
             echo '| --- | --- |'
-            echo "| PHP | $(grep -m1 'Lines:' php.txt | awk '{print $2}') |"
+            echo "| PHP | $(grep -o -m1 'Lines: *[0-9.]*%' php.txt | grep -o '[0-9.]*%') |"
             echo "| Go | $(tail -1 go.txt | awk '{print $NF}') |"
             echo "| Rust | $(grep '^TOTAL' rust.txt | awk '{print $10}') |"
           } >> "$GITHUB_STEP_SUMMARY"
