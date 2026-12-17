@@ -188,3 +188,52 @@ jobs:
       - run: cargo test --features redis,laravel-rust/database-sqlite
       - run: cargo package --features redis,laravel-rust/database-sqlite
       - run: cargo install cargo-audit --version 0.23.0 --locked && cargo audit
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: redis, pdo_sqlite
+          coverage: pcov
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools && rustup default stable
+      - run: cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - run: composer update --no-interaction --no-progress
+      - name: PHP
+        run: |
+          vendor/bin/phpunit --coverage-filter src --coverage-text=php.txt --only-summary-for-coverage-text
+          cat php.txt
+      - name: Go
+        working-directory: go
+        run: |
+          go test -coverprofile=cover.out ./...
+          go tool cover -func=cover.out | tee ../go.txt
+      - name: Rust
+        working-directory: rust
+        run: cargo llvm-cov --features redis,laravel-rust/database-sqlite --summary-only | tee ../rust.txt
+      - name: Summary
+        run: |
+          {
+            echo '## Coverage'
+            echo
+            echo '| Language | Lines |'
+            echo '| --- | --- |'
+            echo "| PHP | $(grep -m1 'Lines:' php.txt | awk '{print $2}') |"
+            echo "| Go | $(tail -1 go.txt | awk '{print $NF}') |"
+            echo "| Rust | $(grep '^TOTAL' rust.txt | awk '{print $10}') |"
+          } >> "$GITHUB_STEP_SUMMARY"
