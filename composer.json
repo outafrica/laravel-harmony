@@ -9,7 +9,8 @@
     "require-dev": {
         "orchestra/testbench": "^11.0",
         "laravel/passport": "^13.0",
-        "laravel/sanctum": "^4.0"
+        "laravel/sanctum": "^4.0",
+        "larastan/larastan": "^3.16"
     },
     "autoload": {
         "psr-4": {
@@ -22,7 +23,8 @@
         }
     },
     "scripts": {
-        "test": "phpunit"
+        "test": "phpunit",
+        "analyse": "phpstan analyse --no-progress --memory-limit=1G"
     },
     "extra": {
         "laravel": {

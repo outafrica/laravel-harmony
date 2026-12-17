@@ -2,6 +2,7 @@
 
 namespace LaravelHarmony\Tests;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Auth;
@@ -90,6 +91,7 @@ class AllowedUsersTest extends SharedLoginTestCase
         $this->assertFalse($check($amina, false));
         $this->assertFalse($check($brian, true));
         $this->assertFalse($check((object) ['tokenable' => null], true));
+        $this->assertTrue($check((object) ['tokenable' => new Team], true), 'A token of a team is no user, so the view does not decide');
 
         $this->assertFalse((new AllowedTokens(fn () => false))($amina, true));
         $this->assertTrue((new AllowedTokens(fn () => true))($amina, false));
@@ -148,6 +150,11 @@ class AllowedUsersTest extends SharedLoginTestCase
         $this->refreshApplication();
         $this->artisan('harmony:check')->expectsOutputToContain('HARMONY_ALLOWED_USERS')->assertFailed();
     }
+}
+
+class Team extends Model
+{
+    protected $table = 'teams';
 }
 
 class SoftDeletedUser extends User

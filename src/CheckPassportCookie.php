@@ -24,6 +24,7 @@ class CheckPassportCookie
 {
     public function __construct(protected Encrypter $encrypter) {}
 
+    /** @return mixed The response */
     public function handle(Request $request, Closure $next)
     {
         // Passport ignores its cookie when there is a token in the header.
@@ -58,7 +59,11 @@ class CheckPassportCookie
             return false;
         }
         $data = config('session.encrypt') ? $this->encrypter->decrypt($data) : $data;
-        $user = Auth::guard('web')->userFromLogin(json_decode($data, true)['_auth']['web'] ?? null);
+        $guard = Auth::guard('web');
+        if (! $guard instanceof HarmonyGuard) {
+            return false;
+        }
+        $user = $guard->userFromLogin(json_decode($data, true)['_auth']['web'] ?? null);
 
         return $user && (string) $user->getAuthIdentifier() === (string) $owner;
     }

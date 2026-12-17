@@ -84,6 +84,8 @@ abstract class SessionHandler implements SessionHandlerInterface
 
     /**
      * Laravel reads these values without checking their types, so a malformed one would fail the request.
+     *
+     * @return array<mixed>
      */
     protected function onlyValidTypes(mixed $data): array
     {
@@ -117,7 +119,10 @@ abstract class SessionHandler implements SessionHandlerInterface
         return $data;
     }
 
-    /** @return list<string> */
+    /**
+     * @param  array<mixed>  $values
+     * @return list<string>
+     */
     protected function onlyText(array $values): array
     {
         return array_values(array_filter($values, is_string(...)));
