@@ -1,8 +1,13 @@
 # Changelog
 
+## 0.1.5 (2026-12-17)
+
+- Signs the `v<version>` and `go/v<version>` tags with gitsign in the release workflow, and checks them with git, since `gitsign verify-tag` can't read this repository's SHA-256 object names. SECURITY.md says how to check them
+- Gives the test databases ports that Docker picks, so a busy CI runner can't already be using them
+
 ## 0.1.4 (2026-12-17)
 
-- Signs the `v<version>` and `go/v<version>` tags with gitsign in the release workflow. SECURITY.md says how to check them
+Only on crates.io. The release stopped before creating the tags, so Packagist, Go and GitHub never got 0.1.4. Use 0.1.5, which has the same code.
 
 ## 0.1.3 (2026-12-17)
 

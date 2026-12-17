@@ -39,23 +39,24 @@ From 0.1.3, each release is signed with [Sigstore](https://www.sigstore.dev/) by
 - **Rust:** download the crate that crates.io serves, and check it:
 
   ```bash
-  curl -sSfLO https://static.crates.io/crates/laravel-harmony/laravel-harmony-0.1.4.crate
-  gh attestation verify laravel-harmony-0.1.4.crate --repo outafrica/laravel-harmony
+  curl -sSfLO https://static.crates.io/crates/laravel-harmony/laravel-harmony-0.1.5.crate
+  gh attestation verify laravel-harmony-0.1.5.crate --repo outafrica/laravel-harmony
   ```
 
-- **Tags:** from the first release after 0.1.3, the `v<version>` and `go/v<version>` tags are signed by the release workflow with [gitsign](https://github.com/sigstore/gitsign), so they show who made them and that they haven't moved. GitHub doesn't list them as verified, since it doesn't know Sigstore's certificates. Check one with gitsign itself, in a clone of the repository:
+- **Tags:** from 0.1.5, the `v<version>` and `go/v<version>` tags are signed by the release workflow with [gitsign](https://github.com/sigstore/gitsign), so they show who made them and that they haven't moved. GitHub doesn't list them as verified, since it doesn't know Sigstore's certificates. This repository uses SHA-256 object names, which `gitsign verify-tag` can't read, so check a tag with git, which hands the signature to gitsign. In a clone of the repository:
 
   ```bash
   git fetch --tags
-  gitsign verify-tag --certificate-identity https://github.com/outafrica/laravel-harmony/.github/workflows/release.yml@refs/heads/main \
-    --certificate-oidc-issuer https://token.actions.githubusercontent.com v<version>
+  git -c gpg.format=x509 -c gpg.x509.program=gitsign verify-tag v<version>
   ```
+
+  It must print `gitsign: Good signature from [https://github.com/outafrica/laravel-harmony/.github/workflows/release.yml@refs/heads/main](https://token.actions.githubusercontent.com)`. Git checks the signature and its entry in Sigstore's transparency log, but not who signed, so read that line.
 
 - **PHP and Go:** Composer and Go install from the release's tag. Each GitHub release has the same files as `laravel-harmony-<version>.tar.gz`. Check it, and compare it with what you installed:
 
   ```bash
-  gh release download v0.1.4 --repo outafrica/laravel-harmony --pattern '*.tar.gz'
-  gh attestation verify laravel-harmony-0.1.4.tar.gz --repo outafrica/laravel-harmony
+  gh release download v0.1.5 --repo outafrica/laravel-harmony --pattern '*.tar.gz'
+  gh attestation verify laravel-harmony-0.1.5.tar.gz --repo outafrica/laravel-harmony
   ```
 
 - **Go** also checks every module it downloads against the public [checksum database](https://sum.golang.org/) itself, so a changed tag is refused.
