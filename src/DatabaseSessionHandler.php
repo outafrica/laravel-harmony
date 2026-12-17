@@ -3,6 +3,7 @@
 namespace LaravelHarmony;
 
 use Closure;
+use Illuminate\Database\Query\Builder;
 
 class DatabaseSessionHandler extends SessionHandler
 {
@@ -54,7 +55,7 @@ class DatabaseSessionHandler extends SessionHandler
         ];
     }
 
-    /** @return \Illuminate\Database\Query\Builder */
+    /** @return Builder */
     protected function query()
     {
         return ($this->connection)()->table($this->table)->useWritePdo();

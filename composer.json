@@ -10,7 +10,8 @@
         "orchestra/testbench": "^11.0",
         "laravel/passport": "^13.0",
         "laravel/sanctum": "^4.0",
-        "larastan/larastan": "^3.16"
+        "larastan/larastan": "^3.16",
+        "laravel/pint": "^1.33"
     },
     "autoload": {
         "psr-4": {
@@ -24,7 +25,8 @@
     },
     "scripts": {
         "test": "phpunit",
-        "analyse": "phpstan analyse --no-progress --memory-limit=1G"
+        "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+        "format": "pint"
     },
     "extra": {
         "laravel": {

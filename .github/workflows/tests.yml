@@ -51,6 +51,8 @@ jobs:
       - if: matrix.versions == 'highest'
         run: composer analyse
       - if: matrix.versions == 'highest'
+        run: composer format -- --test
+      - if: matrix.versions == 'highest'
         run: composer audit
 
   go:

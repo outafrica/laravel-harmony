@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Laravel Harmony decides who is logged in, so changes are held to a high bar.
+Thanks for helping. Laravel Harmony decides who is logged in, so changes are held to a high bar. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). How decisions are made is in [GOVERNANCE.md](GOVERNANCE.md), and how the code fits together in [the architecture](docs/architecture.md).
 
 ## Reporting
 
@@ -20,6 +20,16 @@ Thanks for helping. Laravel Harmony decides who is logged in, so changes are hel
 
 Commit messages are one short sentence. Put the detail in the pull request.
 
+## Coding style
+
+Each language follows its standard style, which CI enforces:
+
+- **PHP:** the Laravel preset of [Laravel Pint](https://laravel.com/docs/pint), based on PSR-12. Run `composer format` to apply it.
+- **Go:** `gofmt`.
+- **Rust:** `rustfmt`, with the settings in `rust/rustfmt.toml`.
+
+Keep to how the surrounding code is written: short names, comments that say why, and plain English in messages.
+
 ## Checks
 
 From the repository's root:
@@ -27,6 +37,7 @@ From the repository's root:
 ```bash
 composer test
 composer analyse
+composer format -- --test
 ```
 
 In `go`:
