@@ -3,6 +3,8 @@
 namespace LaravelHarmony;
 
 use Closure;
+use Illuminate\Redis\Connections\PhpRedisConnection;
+use Illuminate\Redis\Connections\PredisConnection;
 
 /** Redis removes idle sessions itself, so there is nothing to collect. */
 class RedisSessionHandler extends SessionHandler
@@ -60,7 +62,7 @@ class RedisSessionHandler extends SessionHandler
         return 0;
     }
 
-    /** @return \Illuminate\Redis\Connections\PhpRedisConnection|\Illuminate\Redis\Connections\PredisConnection */
+    /** @return PhpRedisConnection|PredisConnection */
     protected function redis()
     {
         return ($this->connection)();

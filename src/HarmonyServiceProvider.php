@@ -3,9 +3,10 @@
 namespace LaravelHarmony;
 
 use Illuminate\Auth\EloquentUserProvider;
-use Illuminate\Contracts\Config\Repository;
-use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Redis\RedisManager;
@@ -150,7 +151,7 @@ class HarmonyServiceProvider extends ServiceProvider
         }
     }
 
-    /** @param \Illuminate\Contracts\Foundation\Application $app */
+    /** @param Application $app */
     protected function checkedConfig($app): Repository
     {
         $config = $app['config'];

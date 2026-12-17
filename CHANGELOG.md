@@ -6,6 +6,9 @@
 - Formats the Rust code with `cargo fmt`, which CI now checks
 - Accepts Sanctum tokens that belong to a model other than a user, such as a team. Before, PHP failed those requests with a TypeError
 - Checks the PHP code with PHPStan, which CI now runs, and adds CONTRIBUTING.md
+- Makes Go refuse a `PASSPORT_PUBLIC_KEY` shorter than 2048 bits, as Rust already did
+- Formats the PHP code with Laravel Pint, which CI now checks
+- Adds the architecture, an assurance case, a roadmap, governance, a code of conduct, and a security response process
 
 ## 0.1.1 (2026-12-16)
 

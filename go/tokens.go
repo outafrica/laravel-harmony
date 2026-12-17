@@ -81,6 +81,11 @@ func publicKey(setting string) (*rsa.PublicKey, error) {
 	if block, _ := pem.Decode(text); block != nil {
 		if key, err := x509.ParsePKIXPublicKey(block.Bytes); err == nil {
 			if key, ok := key.(*rsa.PublicKey); ok {
+				// The same floor as Rust's ring. Passport makes 4096-bit keys.
+				if key.N.BitLen() < 2048 {
+					return nil, errors.New("harmony: PASSPORT_PUBLIC_KEY is shorter than 2048 bits")
+				}
+
 				return key, nil
 			}
 		}

@@ -3,6 +3,7 @@
 namespace LaravelHarmony;
 
 use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -22,7 +23,7 @@ class AllowedUsers
     /**
      * Replaces Laravel's "eloquent" user provider, which every guard and the password broker use.
      *
-     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  Application  $app
      * @param  array<string, mixed>  $config
      */
     public static function provider($app, array $config): EloquentUserProvider

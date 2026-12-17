@@ -101,6 +101,10 @@ func TestThePublicKeyIsReadAsPassportDoes(t *testing.T) {
 			t.Errorf("accepted %.30s", setting)
 		}
 	}
+	small, _ := rsa.GenerateKey(rand.Reader, 1024)
+	if _, err := publicKey(publicPEM(t, small)); err == nil {
+		t.Error("accepted a 1024-bit key, which Rust refuses")
+	}
 }
 
 func TestATokenNeedsEveryAbility(t *testing.T) {
