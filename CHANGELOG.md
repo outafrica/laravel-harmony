@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Scans the code for vulnerabilities on every change: CodeQL for Go, Rust and the workflows, and Semgrep for PHP
+- Signs each release with Sigstore: the crate on crates.io and a source archive on the GitHub release. SECURITY.md says how to check them
 
 ## 0.1.2 (2026-12-17)
 
