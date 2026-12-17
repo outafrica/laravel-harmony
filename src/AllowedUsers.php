@@ -3,7 +3,6 @@
 namespace LaravelHarmony;
 
 use Illuminate\Auth\EloquentUserProvider;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -20,7 +19,12 @@ class AllowedUsers
     /** Rust and Go also find a view with this name when they miss the setting. */
     public const VIEW = 'harmony_allowed_users';
 
-    /** Replaces Laravel's "eloquent" user provider, which every guard and the password broker use. */
+    /**
+     * Replaces Laravel's "eloquent" user provider, which every guard and the password broker use.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  array<string, mixed>  $config
+     */
     public static function provider($app, array $config): EloquentUserProvider
     {
         $provider = new EloquentUserProvider($app['hash'], $config['model']);
@@ -36,7 +40,12 @@ class AllowedUsers
         return $provider;
     }
 
-    /** Leaves out everyone that the view doesn't list. */
+    /**
+     * Leaves out everyone that the view doesn't list.
+     *
+     * @param  Builder<*>  $users
+     * @return Builder<*>
+     */
     public static function only(Builder $users): Builder
     {
         $connection = $users->getModel()->getConnection();
@@ -44,7 +53,8 @@ class AllowedUsers
         return $users->whereIn($users->getModel()->getQualifiedKeyName(), $connection->table(self::view())->select('id'));
     }
 
-    public static function includes(?Authenticatable $user): bool
+    /** Takes any value, since a Sanctum token can belong to a model that isn't a user, such as a team. */
+    public static function includes(mixed $user): bool
     {
         if (! $user instanceof Model) {
             return false;
@@ -78,12 +88,13 @@ class AllowedUsers
             if (in_array($name, config('harmony.unrelated_scopes', []), true)) {
                 continue;
             }
-            if ($scope instanceof SoftDeletingScope && $model->getDeletedAtColumn() === 'deleted_at') {
+            // Only the SoftDeletes trait adds this scope, and it also adds getDeletedAtColumn().
+            if ($scope instanceof SoftDeletingScope && $model->getDeletedAtColumn() === 'deleted_at') { // @phpstan-ignore method.notFound
                 continue;
             }
 
             $filter = match (true) {
-                $scope instanceof SoftDeletingScope => "soft deletes in the column \"{$model->getDeletedAtColumn()}\"",
+                $scope instanceof SoftDeletingScope => "soft deletes in the column \"{$model->getDeletedAtColumn()}\"", // @phpstan-ignore method.notFound
                 is_numeric($name) => 'a global scope without a name',
                 default => "the global scope \"{$name}\"",
             };

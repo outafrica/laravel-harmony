@@ -49,6 +49,8 @@ jobs:
         env:
           SESSION_DRIVER: ${{ matrix.driver }}
       - if: matrix.versions == 'highest'
+        run: composer analyse
+      - if: matrix.versions == 'highest'
         run: composer audit
 
   go:

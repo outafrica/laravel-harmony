@@ -4,6 +4,8 @@
 
 - Makes Go refuse a logged-in request when `auth.Session` runs before the check of "remember me" expiry, and logs that session out, instead of letting an expired cookie log in
 - Formats the Rust code with `cargo fmt`, which CI now checks
+- Accepts Sanctum tokens that belong to a model other than a user, such as a team. Before, PHP failed those requests with a TypeError
+- Checks the PHP code with PHPStan, which CI now runs, and adds CONTRIBUTING.md
 
 ## 0.1.1 (2026-12-16)
 

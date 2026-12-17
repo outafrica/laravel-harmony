@@ -13,6 +13,7 @@ class AllowedTokens
         $this->rule = $rule;
     }
 
+    /** @param \Laravel\Sanctum\PersonalAccessToken $token */
     public function __invoke($token, bool $isValid): bool
     {
         return ($this->rule ? ($this->rule)($token, $isValid) : $isValid) && AllowedUsers::includes($token->tokenable);

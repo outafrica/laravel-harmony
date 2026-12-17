@@ -5,6 +5,7 @@ namespace LaravelHarmony;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Redis\RedisManager;
@@ -83,7 +84,7 @@ class HarmonyServiceProvider extends ServiceProvider
         $users = $this->app['config']->get('auth.guards.web.provider');
         if ($model = $this->app['config']->get("auth.providers.{$users}.model")) {
             $this->app['events']->listen("eloquent.updated: {$model}", function (Model $user) {
-                if (Auth::hasResolvedGuards() && $user->wasChanged($user->getAuthPasswordName())
+                if ($user instanceof Authenticatable && Auth::hasResolvedGuards() && $user->wasChanged($user->getAuthPasswordName())
                     && ($guard = Auth::guard('web')) instanceof HarmonyGuard) {
                     $guard->passwordChanged($user);
                 }
@@ -149,6 +150,7 @@ class HarmonyServiceProvider extends ServiceProvider
         }
     }
 
+    /** @param \Illuminate\Contracts\Foundation\Application $app */
     protected function checkedConfig($app): Repository
     {
         $config = $app['config'];

@@ -1,0 +1,8 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - src
+    # Level 6 checks types everywhere. Raise it as the code allows.
+    level: 6

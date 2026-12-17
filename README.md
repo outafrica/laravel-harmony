@@ -181,6 +181,10 @@ FUZZ_SECONDS=60 vendor/bin/phpunit --filter RandomInput
 
 The attacks it is tested against, and what is still missing, are in [Security testing](docs/security-testing.md).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) says.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

@@ -14,6 +14,9 @@ class RedisSessionHandler extends SessionHandler
     /**
      * Rust and Go must find the same keys and values, so leave out the app's own key prefix,
      * serializer and compression.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
      */
     public static function plainConfig(array $config, string $connection): array
     {
@@ -57,6 +60,7 @@ class RedisSessionHandler extends SessionHandler
         return 0;
     }
 
+    /** @return \Illuminate\Redis\Connections\PhpRedisConnection|\Illuminate\Redis\Connections\PredisConnection */
     protected function redis()
     {
         return ($this->connection)();

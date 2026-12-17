@@ -42,6 +42,7 @@ class DatabaseSessionHandler extends SessionHandler
         return $this->query()->where('last_activity', '<', time() - $this->lifetime)->delete();
     }
 
+    /** @return array<string, mixed> */
     protected function row(string $payload, ?string $userId): array
     {
         return [
@@ -53,6 +54,7 @@ class DatabaseSessionHandler extends SessionHandler
         ];
     }
 
+    /** @return \Illuminate\Database\Query\Builder */
     protected function query()
     {
         return ($this->connection)()->table($this->table)->useWritePdo();

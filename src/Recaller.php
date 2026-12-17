@@ -10,31 +10,34 @@ use Illuminate\Auth\Recaller as BaseRecaller;
  */
 class Recaller extends BaseRecaller
 {
+    /** @var array<mixed> The decoded cookie, or an empty array. */
+    protected array $data;
+
     /** Leaves out the parent's constructor, which would try to unserialize the cookie. */
     public function __construct(mixed $cookie, protected UserIds $userIds)
     {
         $data = is_string($cookie) ? json_decode($cookie, true) : null;
-        $this->recaller = is_array($data) ? $data : [];
+        $this->data = is_array($data) ? $data : [];
     }
 
     public function id()
     {
-        return $this->recaller['id'];
+        return $this->data['id'];
     }
 
     public function token()
     {
-        return $this->recaller['token'];
+        return $this->data['token'];
     }
 
     public function hash()
     {
-        return $this->recaller['fingerprint'];
+        return $this->data['fingerprint'];
     }
 
     public function valid()
     {
-        $data = $this->recaller;
+        $data = $this->data;
 
         return $this->userIds->accepts($data['id'] ?? null)
             && is_string($data['token'] ?? null) && $data['token'] !== ''
