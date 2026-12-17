@@ -86,6 +86,7 @@ Anyone who holds `APP_KEY`, or can write to the database freely, can log in as a
 - The [attacks tested](security-testing.md#what-is-tested), on PHP, Rust and Go, with each language as the main app, on SQLite, MySQL, PostgreSQL and Redis.
 - Random input: tens of millions of damaged sessions and cookies per language, with no failures. The release workflow runs an hour of it before every release.
 - Static analysis on every change: PHPStan, clippy and `go vet`, and dependency audits with `composer audit`, `cargo audit` and govulncheck.
+- Security scanning on every change and every week: CodeQL's security queries on the Go and Rust code and on the workflows, and Semgrep's PHP, security and secrets rules on the PHP code. Results go to the repository's code scanning alerts.
 - A security review on 16 December 2026, whose findings were fixed in 0.1.1. It was done with the author's own tools, so it doesn't replace an outside review.
 
 ## What this case doesn't cover

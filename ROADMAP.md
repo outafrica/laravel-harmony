@@ -18,7 +18,6 @@ What Laravel Harmony plans for the year to December 2027, and what it won't do. 
 
 - Sign releases, and document how to check them.
 - Measure test coverage in all three languages, and raise it to at least 80% of statements.
-- Add security-focused static analysis: CodeQL for Go and Rust, and Semgrep for PHP.
 - Earn the OpenSSF Best Practices silver badge, then work toward gold.
 
 **People**
