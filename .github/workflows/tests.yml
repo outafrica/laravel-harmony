@@ -155,7 +155,7 @@ jobs:
         with:
           go-version: stable
           cache: false
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools && rustup default stable
       - if: github.event_name == 'schedule'
         name: Use the newest frameworks
         run: |
@@ -167,6 +167,29 @@ jobs:
         env:
           SERVERS: running
           MAIN: ${{ matrix.main }}
+          # Coverage only in this workflow's own runs, not in a release, which calls it.
+          E2E_COVERAGE: ${{ github.workflow == 'Tests' && format('{0}/coverage', runner.temp) || '' }}
+          RUSTFLAGS: ${{ github.workflow == 'Tests' && '-C instrument-coverage' || '' }}
+      - if: github.workflow == 'Tests'
+        name: Coverage files
+        run: |
+          coverage=$RUNNER_TEMP/coverage
+          mkdir -p e2e-coverage
+          go tool covdata textfmt -i="$coverage/go" -pkg=github.com/outafrica/laravel-harmony/go -o e2e-coverage/go.out
+          tools=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin
+          "$tools/llvm-profdata" merge -sparse "$coverage"/rust/*.profraw -o "$RUNNER_TEMP/rust.profdata"
+          objects=()
+          for program in e2e/app/Modules/.runtime/rust/target/debug/runtime e2e/rust-app/target/debug/rust-app; do
+            [ -f "$program" ] && objects+=(-object "$program")
+          done
+          "$tools/llvm-cov" export -format=lcov -instr-profile="$RUNNER_TEMP/rust.profdata" "${objects[@]}" > e2e-coverage/rust.lcov
+          ls -la e2e-coverage
+      - if: github.workflow == 'Tests'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.main }}-${{ matrix.store }}
+          path: e2e-coverage
+          retention-days: 7
 
   rust:
     name: Rust
@@ -188,3 +211,54 @@ jobs:
       - run: cargo test --features redis,laravel-rust/database-sqlite
       - run: cargo package --features redis,laravel-rust/database-sqlite
       - run: cargo install cargo-audit --version 0.23.0 --locked && cargo audit
+
+  coverage:
+    name: Coverage
+    needs: together
+    if: ${{ !cancelled() && github.workflow == 'Tests' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: redis, pdo_sqlite
+          coverage: pcov
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools && rustup default stable
+      - run: cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - run: composer update --no-interaction --no-progress
+      - name: PHP
+        run: |
+          vendor/bin/phpunit --coverage-filter src --coverage-text=php.txt --only-summary-for-coverage-text
+          cat php.txt
+      - name: Go
+        working-directory: go
+        run: |
+          mkdir -p ../go-coverage
+          go test -coverprofile=../go-coverage/unit.out ./...
+      - name: Rust
+        working-directory: rust
+        run: |
+          mkdir -p ../rust-coverage
+          cargo llvm-cov --features redis,laravel-rust/database-sqlite --lcov --output-path ../rust-coverage/unit.lcov
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: e2e-coverage
+      - name: Summary
+        run: |
+          for file in e2e-coverage/*/go.out; do cp "$file" "go-coverage/$(basename "$(dirname "$file")").out"; done
+          for file in e2e-coverage/*/rust.lcov; do cp "$file" "rust-coverage/$(basename "$(dirname "$file")").lcov"; done
+          python3 .github/coverage.py php.txt go-coverage rust-coverage | tee -a "$GITHUB_STEP_SUMMARY"

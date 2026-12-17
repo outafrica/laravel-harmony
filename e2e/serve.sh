@@ -13,8 +13,16 @@ rust_folder=$app/Modules/.runtime/rust rust_program=runtime
 go_folder=$app/Modules/.runtime/go go_program=./bin/runtime
 [ "$main" = rust ] && rust_folder=$e2e/rust-app rust_program=rust-app
 [ "$main" = go ] && go_folder=$e2e/go-app go_program=./bin/go-app
+# E2E_COVERAGE names a folder for coverage. Go and Rust then record which lines of this package run,
+# in $E2E_COVERAGE/go and $E2E_COVERAGE/rust. Rust also needs RUSTFLAGS="-C instrument-coverage" for its build.
+coverage=$E2E_COVERAGE
+go_cover=()
+if [ -n "$coverage" ]; then
+    mkdir -p "$coverage/go" "$coverage/rust"
+    go_cover=(-cover -coverpkg=.,github.com/outafrica/laravel-harmony/go) # Go writes nothing unless main is covered too
+fi
 (cd "$rust_folder" && cargo build -q)
-(cd "$go_folder" && go build -o "$go_program" .)
+(cd "$go_folder" && go build "${go_cover[@]}" -o "$go_program" .)
 rust="${CARGO_TARGET_DIR:-$rust_folder/target}/debug/$rust_program"
 key=${APP_KEY:-$(php -r 'echo parse_ini_file(".env", false, INI_SCANNER_RAW)["APP_KEY"];')}
 # The database, as the URL that Rust and Go read.
@@ -45,6 +53,9 @@ run() ( # language program-and-arguments
     for name in $(compgen -e); do case $name in PATH|HOME|TMPDIR) ;; *) unset "$name" ;; esac; done
     export APP_NAME=Harmony APP_ENV=$environment PROHIBIT_DESTRUCTIVE_COMMANDS=$prohibit APP_DEBUG=false APP_KEY=$key APP_URL=http://127.0.0.1:8700
     export LOG_CHANNEL=stderr LOG_LEVEL=warn QUEUE_CONNECTION=sync BCRYPT_ROUNDS=10
+    if [ -n "$coverage" ]; then
+        export GOCOVERDIR=$coverage/go LLVM_PROFILE_FILE=$coverage/rust/%p-%m.profraw
+    fi
     export SESSION_DRIVER=$driver SESSION_COOKIE=harmony_session SESSION_LIFETIME=120 SESSION_ENCRYPT=$encrypt HARMONY_USER_IDS=$ids
     export SANCTUM_EXPIRATION=600 PASSPORT_PUBLIC_KEY=file://$app/storage/oauth-public.key
     # Rust and Go find a view with the standard name themselves.
