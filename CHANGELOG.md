@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Scans the code for vulnerabilities on every change: CodeQL for Go, Rust and the workflows, and Semgrep for PHP
+
 ## 0.1.2 (2026-12-17)
 
 - Makes Go refuse a logged-in request when `auth.Session` runs before the check of "remember me" expiry, and logs that session out, instead of letting an expired cookie log in
