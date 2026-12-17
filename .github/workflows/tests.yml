@@ -130,17 +130,17 @@ jobs:
     services:
       mysql:
         image: mysql:8.4
-        ports: ['33306:3306']
+        ports: ['3306'] # Docker picks a free port on the runner
         env: { MYSQL_DATABASE: harmony, MYSQL_USER: harmony, MYSQL_PASSWORD: harmony, MYSQL_RANDOM_ROOT_PASSWORD: 'yes' }
         options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uharmony -pharmony" --health-interval 5s --health-retries 20
       postgres:
         image: postgres:17
-        ports: ['35432:5432']
+        ports: ['5432']
         env: { POSTGRES_DB: harmony, POSTGRES_USER: harmony, POSTGRES_PASSWORD: harmony }
         options: --health-cmd "pg_isready -U harmony" --health-interval 5s --health-retries 20
       redis:
         image: redis:7
-        ports: ['36379:6379']
+        ports: ['6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,6 +166,9 @@ jobs:
       - run: e2e/databases.sh ${{ matrix.runs }}
         env:
           SERVERS: running
+          E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
+          E2E_PGSQL_PORT: ${{ job.services.postgres.ports['5432'] }}
+          E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
           MAIN: ${{ matrix.main }}
           # Coverage only in this workflow's own runs, not in a release, which calls it.
           E2E_COVERAGE: ${{ github.workflow == 'Tests' && format('{0}/coverage', runner.temp) || '' }}
