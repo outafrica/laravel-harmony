@@ -5,10 +5,12 @@
 # Starts its own empty MySQL, PostgreSQL and Redis servers and removes them afterwards.
 # It never connects to a server that was already running, unless SERVERS=running says they are there
 # for this test, as in GitHub's checks. Everything in their "harmony" database is deleted.
+# E2E_MYSQL_PORT, E2E_PGSQL_PORT and E2E_REDIS_PORT say where those servers are, or where to start them.
 cd "$(dirname "$0")"
 pg=${PG_BIN:-$(dirname "$(command -v postgres || ls /Users/Shared/DBngin/postgresql/*/bin/postgres 2>/dev/null | tail -1)")}
 mysql=${MYSQL_BIN:-$(dirname "$(command -v mysqld)")}
 redis=${REDIS_BIN:-$(dirname "$(command -v redis-server || ls /Users/Shared/DBngin/redis/*/bin/redis-server 2>/dev/null | tail -1)")}
+mysql_port=${E2E_MYSQL_PORT:-33306} pgsql_port=${E2E_PGSQL_PORT:-35432} redis_port=${E2E_REDIS_PORT:-36379}
 data=$(mktemp -d /tmp/harmony.XXXXXX)
 servers=()
 site=
@@ -21,26 +23,26 @@ must_be_free() { for p in "$@"; do if listening "$p"; then echo "Port $p is in u
 wait_for() { for _ in $(seq 1 120); do listening "$1" && return; sleep 1; done; echo "Nothing started on port $1"; exit 1; }
 
 start_mysql() {
-    [ "$SERVERS" = running ] && { wait_for 33306; return; }
-    must_be_free 33306
+    [ "$SERVERS" = running ] && { wait_for $mysql_port; return; }
+    must_be_free $mysql_port
     "$mysql/mysqld" --no-defaults --initialize-insecure --datadir="$data/mysql" 2> "$data/mysql.log" || { cat "$data/mysql.log"; exit 1; }
-    "$mysql/mysqld" --no-defaults --datadir="$data/mysql" --default-time-zone=-08:00 --bind-address=127.0.0.1 --port=33306 --mysqlx=OFF --socket="$data/mysql.sock" 2>> "$data/mysql.log" & servers+=($!)
-    wait_for 33306
+    "$mysql/mysqld" --no-defaults --datadir="$data/mysql" --default-time-zone=-08:00 --bind-address=127.0.0.1 --port=$mysql_port --mysqlx=OFF --socket="$data/mysql.sock" 2>> "$data/mysql.log" & servers+=($!)
+    wait_for $mysql_port
     "$mysql/mysql" --no-defaults -uroot -S "$data/mysql.sock" -e "create database harmony; create user harmony@'127.0.0.1' identified by 'harmony'; grant all on harmony.* to harmony@'127.0.0.1'"
 }
 start_pgsql() {
-    [ "$SERVERS" = running ] && { wait_for 35432; return; }
-    must_be_free 35432
+    [ "$SERVERS" = running ] && { wait_for $pgsql_port; return; }
+    must_be_free $pgsql_port
     "$pg/initdb" -D "$data/pgsql" -U harmony -A trust -E UTF8 --locale=C > "$data/pgsql.log" 2>&1 || { cat "$data/pgsql.log"; exit 1; }
-    "$pg/postgres" -D "$data/pgsql" -p 35432 -c listen_addresses=127.0.0.1 -k "$data" >> "$data/pgsql.log" 2>&1 & servers+=($!)
-    wait_for 35432; sleep 1
-    "$pg/createdb" -h 127.0.0.1 -p 35432 -U harmony harmony
+    "$pg/postgres" -D "$data/pgsql" -p $pgsql_port -c listen_addresses=127.0.0.1 -k "$data" >> "$data/pgsql.log" 2>&1 & servers+=($!)
+    wait_for $pgsql_port; sleep 1
+    "$pg/createdb" -h 127.0.0.1 -p $pgsql_port -U harmony harmony
 }
 start_redis() {
-    [ "$SERVERS" = running ] && { wait_for 36379; return; }
-    must_be_free 36379
-    "$redis/redis-server" --port 36379 --bind 127.0.0.1 --save "" --dir "$data" > "$data/redis.log" 2>&1 & servers+=($!)
-    wait_for 36379
+    [ "$SERVERS" = running ] && { wait_for $redis_port; return; }
+    must_be_free $redis_port
+    "$redis/redis-server" --port $redis_port --bind 127.0.0.1 --save "" --dir "$data" > "$data/redis.log" 2>&1 & servers+=($!)
+    wait_for $redis_port
 }
 
 # The first build takes minutes, so do it before waiting for a server to answer.
@@ -68,9 +70,9 @@ for name in "${@:-$everything}"; do for run in $name; do
     (
         export DB_CONNECTION=sqlite SESSION_DRIVER=harmony
         case $store in
-            mysql) export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=33306 DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
-            pgsql) export DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=35432 DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
-            redis) export SESSION_DRIVER=harmony-redis REDIS_HOST=127.0.0.1 REDIS_PORT=36379 ;;
+            mysql) export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=$mysql_port DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
+            pgsql) export DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=$pgsql_port DB_DATABASE=harmony DB_USERNAME=harmony DB_PASSWORD=harmony ;;
+            redis) export SESSION_DRIVER=harmony-redis REDIS_HOST=127.0.0.1 REDIS_PORT=$redis_port ;;
         esac
         case $run in *-uuid*) export HARMONY_USER_IDS=uuid ;; *-ulid*) export HARMONY_USER_IDS=ulid ;; *) export HARMONY_USER_IDS=number HARMONY_ALLOWED_USERS=harmony_allowed_users ;; esac
         case $run in *-encrypted*) export SESSION_ENCRYPT=true ;; *) export SESSION_ENCRYPT=false ;; esac
