@@ -86,19 +86,37 @@ jobs:
     environment: release
     permissions:
       contents: write
-      id-token: write # Signs the source archive with Sigstore, so no key is stored
+      id-token: write # Signs the tags and the source archive with Sigstore, so no key is stored
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Packagist reads the first tag. Go needs its folder's name in the second.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      # gitsign signs tags with a short-lived Sigstore certificate for this workflow, so no key is
+      # stored. Go checks the download against its checksum database.
+      - name: Install gitsign
+        run: go install github.com/sigstore/gitsign@v0.18.0
+      # Packagist reads the first tag. Go needs its folder's name in the second. Both are signed,
+      # and checked before they are pushed.
       - name: Create the tags
         env:
           VERSION: ${{ inputs.version }}
+          GITSIGN_TOKEN_PROVIDER: github-actions
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@refs/heads/main
         run: |
-          if [ "$(git ls-remote origin "refs/tags/v$VERSION" | cut -f1)" != "$GITHUB_SHA" ]; then
-            git tag "v$VERSION" && git tag "go/v$VERSION"
-            git push --atomic origin "v$VERSION" "go/v$VERSION"
-          fi
+          [ "$(git ls-remote origin "refs/tags/v$VERSION" | cut -f1)" = "" ] || exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config gpg.format x509
+          git config gpg.x509.program gitsign
+          for tag in "v$VERSION" "go/v$VERSION"; do
+            git tag -s -m "$tag" "$tag"
+            gitsign verify-tag --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tag"
+          done
+          git push --atomic origin "v$VERSION" "go/v$VERSION"
       - name: Create the GitHub release
         env:
           VERSION: ${{ inputs.version }}

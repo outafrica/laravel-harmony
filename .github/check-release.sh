@@ -15,7 +15,8 @@ module=$(awk '$1 == "module" {print $2}' go/go.mod)
 
 awk -v v="$VERSION" '$1 == "##" && $2 == v {found = 1} END {exit !found}' CHANGELOG.md || fail "Add a \"## $VERSION\" section to CHANGELOG.md."
 
-tag=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/tags/v$VERSION" | cut -f1)
+# A signed tag points at a tag object; ^{} gives the commit it tags.
+tag=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/tags/v$VERSION" "refs/tags/v$VERSION^{}" | tail -1 | cut -f1)
 [ -z "$tag" ] || [ "$tag" = "$GITHUB_SHA" ] || fail "v$VERSION is already released from another commit. Choose a new version."
 
 echo "Ready to release $VERSION"
