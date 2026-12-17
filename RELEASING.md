@@ -19,6 +19,6 @@ Go needs no account.
 4. In the Actions tab, run **Release** with that version. Approve it twice when asked: once for crates.io, then once for the tags.
 5. Merge nothing into `main` until the release has finished. If `main` changes a workflow file meanwhile, GitHub refuses the tags. Then push `v<version>` and `go/v<version>` to the released commit yourself, and re-run the failed job.
 
-It runs every test first, with an hour of random input for each language, so it takes over an hour. It then publishes to crates.io, creates the tags that Packagist and Go read, and waits until Packagist lists the version. For the first release, publish to crates.io by hand from the same commit. The workflow skips that step.
+It runs every test first, with an hour of random input for each language, so it takes over an hour. It then publishes to crates.io, creates the tags that Packagist and Go read, signs the crate and a source archive with Sigstore, and waits until Packagist lists the version. For the first release, publish to crates.io by hand from the same commit. The workflow skips that step.
 
 A published version can't be changed or reused. If something is wrong, release a new one.

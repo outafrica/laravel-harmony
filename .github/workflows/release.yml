@@ -41,7 +41,8 @@ jobs:
     environment: release
     permissions:
       contents: read
-      id-token: write # Proves to crates.io that this workflow is ours, so no token is stored
+      id-token: write # Proves to crates.io and Sigstore that this workflow is ours, so no token or key is stored
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,6 +69,14 @@ jobs:
         working-directory: rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      # Signs the exact file that crates.io serves, so users can check what they downloaded.
+      - name: Download the published crate
+        env:
+          VERSION: ${{ inputs.version }}
+        run: curl -sSfL --retry 10 --retry-all-errors -o "laravel-harmony-$VERSION.crate" "https://static.crates.io/crates/laravel-harmony/laravel-harmony-$VERSION.crate"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: laravel-harmony-${{ inputs.version }}.crate
 
   tags:
     name: Publish for PHP and Go
@@ -77,6 +86,8 @@ jobs:
     environment: release
     permissions:
       contents: write
+      id-token: write # Signs the source archive with Sigstore, so no key is stored
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Packagist reads the first tag. Go needs its folder's name in the second.
@@ -97,6 +108,18 @@ jobs:
           case $VERSION in 0.*|*-*) early=--prerelease ;; *) early= ;; esac
           awk -v v="$VERSION" '/^## /{show = ($2 == v); next} show' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" $early
+      - name: Make the source archive
+        env:
+          VERSION: ${{ inputs.version }}
+        run: git archive --format=tar.gz --prefix="laravel-harmony-$VERSION/" -o "laravel-harmony-$VERSION.tar.gz" "v$VERSION"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: laravel-harmony-${{ inputs.version }}.tar.gz
+      - name: Attach the source archive
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VERSION" "laravel-harmony-$VERSION.tar.gz" --clobber
       - name: Wait for Packagist
         env:
           VERSION: ${{ inputs.version }}

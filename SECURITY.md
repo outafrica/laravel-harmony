@@ -31,3 +31,26 @@ This is an early version and has not had an outside security review. Do not use 
 - **Users without a password** are signed with their ID in place of a password hash. No two users share a signature, but their sessions end only when they log out, since there is no password to change.
 - **When two requests save the same session at once,** the last one wins. Laravel does the same.
 - **Changing a password in PHP** also logs out that user's current session, unless the app calls `Auth::logoutOtherDevices()` or logs them in again.
+
+## Verifying a release
+
+From 0.1.3, each release is signed with [Sigstore](https://www.sigstore.dev/) by the release workflow, with no key stored anywhere. The signature says which commit and workflow run made the file. Check it with the [GitHub CLI](https://cli.github.com/):
+
+- **Rust:** download the crate that crates.io serves, and check it:
+
+  ```bash
+  curl -sSfLO https://static.crates.io/crates/laravel-harmony/laravel-harmony-0.1.3.crate
+  gh attestation verify laravel-harmony-0.1.3.crate --repo outafrica/laravel-harmony
+  ```
+
+- **PHP and Go:** Composer and Go install from the release's tag. Each GitHub release has the same files as `laravel-harmony-<version>.tar.gz`. Check it, and compare it with what you installed:
+
+  ```bash
+  gh release download v0.1.3 --repo outafrica/laravel-harmony --pattern '*.tar.gz'
+  gh attestation verify laravel-harmony-0.1.3.tar.gz --repo outafrica/laravel-harmony
+  ```
+
+- **Go** also checks every module it downloads against the public [checksum database](https://sum.golang.org/) itself, so a changed tag is refused.
+
+A valid signature comes from the workflow `.github/workflows/release.yml` on `main` in this repository.
+
