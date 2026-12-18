@@ -1,5 +1,4 @@
 # /go and /rust stay in the Composer package: laravel-harmony-modules uses them from vendor.
-/.github export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /e2e export-ignore
