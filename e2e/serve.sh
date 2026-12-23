@@ -87,9 +87,17 @@ if [ "$1" = exec ]; then
 fi
 
 pids=()
-# PHP's server starts workers of its own, which outlive it unless they are stopped too.
-stop_all() { local p; for p in "$@"; do stop_all $(pgrep -P "$p"); kill "$p" || true; done; }
-stop() { stop_all "${pids[@]}" 2>/dev/null; wait || true; }
+descendants() { local p c; for p in "$@"; do for c in $(pgrep -P "$p"); do echo "$c"; descendants "$c"; done; done; }
+# Only what this started: module:serve stops the companions itself. A second SIGTERM reaches a Laravel Rust
+# companion once it has stopped listening for one, and kills it before it writes its coverage. PHP's server
+# starts workers of its own, which outlive it, so whatever is left is stopped afterwards.
+stop() {
+    local rest
+    rest=$(descendants "${pids[@]}")
+    kill "${pids[@]}" 2>/dev/null
+    wait || true
+    [ -z "$rest" ] || kill $rest 2>/dev/null || true
+}
 trap 'stop; exit' INT TERM
 trap stop EXIT
 if [ "$main" = php ]; then
