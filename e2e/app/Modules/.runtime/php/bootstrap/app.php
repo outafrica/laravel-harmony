@@ -1,22 +1,27 @@
 <?php
 
-use Illuminate\Foundation\Application;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Configuration\Exceptions;
-use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Nwidart\Modules\Facades\Module;
+use Nwidart\Modules\PhpCompanion;
 
-// The PHP companion. It runs the PHP modules of an app written in Rust or Go.
-return Application::configure(basePath: dirname(__DIR__))
-    ->withRouting(health: '/up')
-    ->withMiddleware(fn (Middleware $middleware) => $middleware->trustProxies(at: '127.0.0.1')->statefulApi())
+// The PHP companion, as the guide "Run PHP modules in a Go or Rust app" of laravel-harmony-modules makes it.
+// It runs the PHP modules of the Rust and Go apps.
+$app = PhpCompanion::configure(basePath: dirname(__DIR__))
     ->withExceptions(fn (Exceptions $exceptions) => $exceptions->shouldRenderJsonWhen(
         fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
     ))
     ->booted(function () {
-        // The modules package has commands and a switch of its own.
         DB::prohibitDestructiveCommands((bool) env('PROHIBIT_DESTRUCTIVE_COMMANDS'));
         Module::prohibitDestructiveCommands((bool) env('PROHIBIT_DESTRUCTIVE_COMMANDS'));
     })
     ->create();
+
+// What statefulApi() does. A withMiddleware() of its own would start the middleware afresh, without the
+// companion's.
+$app->afterResolving(Kernel::class, fn ($kernel) => $kernel->prependMiddlewareToGroup('api', EnsureFrontendRequestsAreStateful::class));
+
+return $app;

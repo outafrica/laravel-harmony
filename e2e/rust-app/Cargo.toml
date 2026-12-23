@@ -17,17 +17,8 @@ laravel-rust = { version = "0.3", default-features = false, features = ["databas
 laravel-harmony = { path = "../../rust", features = ["redis"] }
 module-payments = { path = "../app/Modules/Payments" }
 module-refunds = { path = "../app/Modules/Refunds" }
-modules = { path = "../modules/rust" }
-axum = { version = "0.8", default-features = false }
-http = "1"
-hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-
-# Laravel Rust 0.3.0 with the optional down.
-[patch.crates-io]
-laravel-rust = { git = "https://github.com/outafrica/rust-framework", branch = "0.3-down" }
-laravel-rust-database = { git = "https://github.com/outafrica/rust-framework", branch = "0.3-down" }
+# The package's Rust library, as Composer installed it for the PHP app.
+laravel-harmony-modules = { path = "../app/vendor/outafrica/laravel-harmony-modules/rust" }
 
 [profile.dev]
 debug = false

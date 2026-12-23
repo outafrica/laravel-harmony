@@ -13,13 +13,11 @@ grep -q '^APP_KEY=base64:' .env || env -u APP_KEY php artisan key:generate -q
 touch database/database.sqlite
 rm -f database/sessions.sqlite && touch database/sessions.sqlite
 [ -f storage/oauth-private.key ] || php artisan passport:keys -q
-if [ "$main" = php ]; then
-    php artisan migrate:fresh --seed --force -q
-else
-    composer install --no-interaction -q --working-dir Modules/.runtime/php
-    ../serve.sh exec "$main" migrate:fresh --seed --force
-fi
+# The PHP companion runs Shop for the Rust and Go apps.
+[ "$main" = php ] || composer install --no-interaction -q --working-dir Modules/.runtime/php
+../serve.sh exec migrate:fresh --seed --force
+# Each companion runs its modules' migrations in one batch, which rollback.php needs.
 for language in php rust go; do
-    [ "$language" = "$main" ] || ../serve.sh exec $language migrate --force
+    [ "$language" = "$main" ] || ../serve.sh exec module:exec $language -- migrate --force
 done
 echo "Ready. Run ./serve.sh"

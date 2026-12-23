@@ -8,7 +8,9 @@ Three small apps that hold the same modules:
 | Laravel Rust, in `rust-app` | Rust at `/payments` | Go at `/blog`, PHP at `/shop` |
 | Laravel Go, in `go-app` | Go at `/blog` | Rust at `/payments`, PHP at `/shop` |
 
-The modules are in `app/Modules`, and no module changes between apps. A module in another language runs in a small server beside the app, from `app/Modules/.runtime`.
+The modules are in `app/Modules`, and no module changes between apps. They use [laravel-harmony-modules](https://github.com/outafrica/laravel-harmony-modules), as its guides show: a module in another language runs in a companion beside the app, from `app/Modules/.runtime`, which the app's `module:serve` starts and forwards to. The PHP app requires the package from Composer, pinned to a commit until it is released, and the Rust and Go code uses the copy that Composer installs in `app/vendor`, so one lock file pins all three.
+
+Each app keeps its own module statuses: the PHP app leaves Shop disabled, as its own pages are PHP, and `rust-app` and `go-app` enable it.
 
 The tests log in with one language and continue in the others, then try to break in. PHP also has Sanctum and Passport, in the PHP app or in the Shop module, to check that they accept the shared login and that all three languages accept the same API tokens. The apps are for testing only: their users and passwords are public.
 
@@ -36,7 +38,7 @@ The options are `uuid`, `ulid`, `encrypted`, `connection`, and for other timezon
 
 ## Rolling back a module
 
-The apps try an optional `down` for migrations in Laravel Rust and Laravel Go, which no release has. They use [Laravel Rust 0.3.0 with `down` added](https://github.com/outafrica/rust-framework/tree/0.3-down), and [a version of Laravel Go](https://github.com/outafrica/go-framework/tree/prohibit-destructive-commands) that also has Laravel's own unreleased changes.
+The apps use the released Laravel Rust 0.3.0 and Laravel Go 0.5.0. A Rust or Go module gives each migration a `down` through laravel-harmony-modules.
 
 All three languages record their migrations in one `migrations` table. This rolls back one module by name, whichever language it is in:
 
@@ -45,30 +47,30 @@ cd e2e/app && php artisan module:migrate-rollback Payments
 ```
 
 ```bash
-MAIN=rust ./e2e/serve.sh exec rust module:migrate-rollback Blog
+MAIN=rust ./e2e/serve.sh exec module:migrate-rollback Blog
 ```
 
 ```bash
-MAIN=go ./e2e/serve.sh exec go module:migrate-rollback Shop
+MAIN=go ./e2e/serve.sh exec module:migrate-rollback Shop
 ```
 
 `module:migrate` runs one module's pending migrations the same way, for example `php artisan module:migrate Payments`.
 
-A rollback undoes the module's own latest batch, or as many of its migrations as `--step` says. The app hands a module in another language to the companion that runs it. In the Rust and Go apps both commands come from [modules/rust](modules/rust/src/lib.rs) and [modules/go](modules/go/modules.go). The Rust one uses Laravel's migrator from `laravel-rust-database`, an internal crate that any release may change.
+A rollback undoes the module's own latest batch, or as many of its migrations as `--step` says. The app hands a module in another language to the companion that runs it. Both commands come from laravel-harmony-modules, in all three apps.
 
 There are two modules in Rust, [Payments](app/Modules/Payments) and [Refunds](app/Modules/Refunds), and two in Go, [Blog](app/Modules/Blog) and [Comments](app/Modules/Comments). Refunds and Comments have one migration dated before the other module's and one dated after it. Before the login tests start, [rollback.php](rollback.php) checks that:
 
 - in production, a rollback that no one confirms changes nothing
-- a prohibited rollback or `migrate:fresh` changes nothing, even with `--force`
+- a prohibited rollback changes nothing, even with `--force`
 - a module rolls back without touching the other module in its language, whether that one ran in the same batch or a later one
 - the other tables, their rows and the other languages' records stay as they were
 - `--step=1` undoes only the module's last migration
 - a second rollback has nothing to do
 - `module:migrate` runs one module's migrations in one new batch and leaves the other module's pending, asks first in production, and has nothing to do the second time
-- in the Rust and Go apps, `migrate:rollback` undoes nothing when one migration of the batch has no `down`, and the PHP module rolls back by name too
+- in the Rust and Go apps, the PHP module rolls back by name too
 - a module that doesn't exist is an error
 
-Two modules in one language can't have a migration of the same name. The Rust app doesn't start, and the Go commands stop and name both modules.
+Neither Laravel Rust 0.3.0 nor Laravel Go 0.5.0 can prohibit its own `migrate:fresh`, so that isn't checked.
 
 ## In a browser
 

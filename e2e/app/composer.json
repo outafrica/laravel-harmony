@@ -9,7 +9,8 @@
         "laravel/framework": "^13.17",
         "laravel/passport": "^13.0",
         "laravel/sanctum": "^4.3",
-        "outafrica/laravel-harmony": "@dev"
+        "outafrica/laravel-harmony": "@dev",
+        "outafrica/laravel-harmony-modules": "dev-main#ce07123f4b5090a6e901c65c612fb77f6cc8c098"
     },
     "autoload": {
         "psr-4": {
@@ -34,7 +35,8 @@
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "wikimedia/composer-merge-plugin": false
         }
     },
     "minimum-stability": "stable",
@@ -47,6 +49,11 @@
             "options": {
                 "symlink": true
             }
+        },
+        {
+            "name": "modules",
+            "type": "vcs",
+            "url": "https://github.com/outafrica/laravel-harmony-modules"
         }
     ]
 }

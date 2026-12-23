@@ -3,10 +3,12 @@ name = "module-payments"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
+publish = false
 
 [dependencies]
+laravel-harmony-modules = { path = "../../vendor/outafrica/laravel-harmony-modules/rust" }
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-laravel-harmony = { path = "../../../../rust" }
+laravel-harmony = { path = "../../../../rust", features = ["redis"] }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["time"] }
