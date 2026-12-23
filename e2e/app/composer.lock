@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fcfe96a0643017d5927a0519b3a75f5c",
+    "content-hash": "23258a583fac206e105da5c3829c713b",
     "packages": [
         {
             "name": "brick/math",
@@ -3004,12 +3004,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/outafrica/laravel-harmony-modules.git",
-                "reference": "ce07123f4b5090a6e901c65c612fb77f6cc8c098"
+                "reference": "82b7d765f636add8d377c49177cec2fb8bd10310"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/ce07123f4b5090a6e901c65c612fb77f6cc8c098",
-                "reference": "ce07123f4b5090a6e901c65c612fb77f6cc8c098",
+                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/82b7d765f636add8d377c49177cec2fb8bd10310",
+                "reference": "82b7d765f636add8d377c49177cec2fb8bd10310",
                 "shasum": ""
             },
             "require": {
@@ -3121,7 +3121,7 @@
                 "source": "https://github.com/outafrica/laravel-harmony-modules/tree/main",
                 "issues": "https://github.com/outafrica/laravel-harmony-modules/issues"
             },
-            "time": "2026-12-23T15:47:36+00:00"
+            "time": "2026-12-23T18:12:00+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",

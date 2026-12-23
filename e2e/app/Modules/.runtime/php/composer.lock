@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fb89c3f49b19420a58e3a9b5c030c7cc",
+    "content-hash": "eaaf94e885563e741b344526126be44c",
     "packages": [
         {
             "name": "brick/math",
@@ -2939,7 +2939,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../../../..",
-                "reference": "bdf4f4e783e875471200cc5d9d30c7e087ca7f94e78f2b184c0046326edc63a0"
+                "reference": "abdf5122363e531dd3a8471fa7a317bbfa69f1fb3ff1095797c09963d1dc8fa4"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -2996,12 +2996,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/outafrica/laravel-harmony-modules.git",
-                "reference": "ce07123f4b5090a6e901c65c612fb77f6cc8c098"
+                "reference": "82b7d765f636add8d377c49177cec2fb8bd10310"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/ce07123f4b5090a6e901c65c612fb77f6cc8c098",
-                "reference": "ce07123f4b5090a6e901c65c612fb77f6cc8c098",
+                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/82b7d765f636add8d377c49177cec2fb8bd10310",
+                "reference": "82b7d765f636add8d377c49177cec2fb8bd10310",
                 "shasum": ""
             },
             "require": {
@@ -3113,7 +3113,7 @@
                 "source": "https://github.com/outafrica/laravel-harmony-modules/tree/main",
                 "issues": "https://github.com/outafrica/laravel-harmony-modules/issues"
             },
-            "time": "2026-12-23T15:47:36+00:00"
+            "time": "2026-12-23T18:12:00+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",

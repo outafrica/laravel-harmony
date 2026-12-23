@@ -9,7 +9,7 @@
         "laravel/passport": "^13.0",
         "laravel/sanctum": "^4.3",
         "outafrica/laravel-harmony": "@dev",
-        "outafrica/laravel-harmony-modules": "dev-main#ce07123f4b5090a6e901c65c612fb77f6cc8c098"
+        "outafrica/laravel-harmony-modules": "dev-main#82b7d765f636add8d377c49177cec2fb8bd10310"
     },
     "autoload": {
         "psr-4": {
