@@ -10,8 +10,11 @@ composer install --no-interaction -q
 [ -f .env ] || cp .env.example .env
 # databases.sh sets an APP_KEY of its own, which would stop this from writing one.
 grep -q '^APP_KEY=base64:' .env || env -u APP_KEY php artisan key:generate -q
+# A fresh database, without the -wal file that Laravel Rust and Laravel Go may leave. migrate:fresh empties the
+# SQLite file but not that, and SQLite then finds the database malformed.
+rm -f database/database.sqlite database/database.sqlite-wal database/database.sqlite-shm
 touch database/database.sqlite
-rm -f database/sessions.sqlite && touch database/sessions.sqlite
+rm -f database/sessions.sqlite database/sessions.sqlite-wal database/sessions.sqlite-shm && touch database/sessions.sqlite
 [ -f storage/oauth-private.key ] || php artisan passport:keys -q
 # The PHP companion runs Shop for the Rust and Go apps.
 [ "$main" = php ] || composer install --no-interaction -q --working-dir Modules/.runtime/php
