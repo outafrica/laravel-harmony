@@ -88,7 +88,13 @@ for name in "${@:-$everything}"; do for run in $name; do
     }
     restart_site() { stop_site; for port in $ports; do for _ in $(seq 1 20); do listening $port || break; sleep 0.5; done; done; }
 
-    with_settings ./setup.sh > "$data/setup.txt" 2>&1 || { echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"; exit 1; }
+    # What is left of the run before, for when preparing fails.
+    { ps -eo pid,ppid,etime,args | grep -E 'companion|rust-app|go-app|artisan|php -S' | grep -v grep; ls -la app/database; } > "$data/before.txt" 2>&1
+    with_settings ./setup.sh > "$data/setup.txt" 2>&1 || {
+        echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"
+        echo "== before preparing"; cat "$data/before.txt"; echo "== the end of the site's log"; tail -40 "$data/serve.log"
+        exit 1
+    }
     with_settings ./rollback.php > "$data/rollback.txt" 2>&1 || result=1
     : > "$data/serve.log"; start_site
     with_settings ./test.py > "$data/$run.txt" 2>&1 || result=1
