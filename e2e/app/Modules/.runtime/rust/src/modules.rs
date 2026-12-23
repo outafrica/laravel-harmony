@@ -1,0 +1,23 @@
+//! Made by module:make, module:delete and module:companion, which replace your changes to it.
+
+use laravel::foundation::ApplicationBuilder;
+use laravel_harmony::{HarmonyServiceProvider, HostUsers};
+use laravel_harmony_modules::Modules;
+
+pub fn configure(app: ApplicationBuilder) -> ApplicationBuilder {
+    app.with_providers(|providers| {
+        providers.add(HarmonyServiceProvider::from_env());
+        providers.add(all());
+    })
+    .with_auth(|auth, _| {
+        auth.session::<HostUsers>();
+    })
+}
+
+// One module fits on one line and two do not, which cargo fmt would change each time.
+#[rustfmt::skip]
+fn all() -> Modules {
+    Modules::companion()
+        .with("Payments", module_payments::PaymentsServiceProvider)
+        .with("Refunds", module_refunds::RefundsServiceProvider)
+}

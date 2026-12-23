@@ -9,12 +9,12 @@ import (
 	"io"
 	"time"
 
+	modules "github.com/outafrica/laravel-harmony-modules/go"
 	harmony "github.com/outafrica/laravel-harmony/go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
-	"go.laravel.com/db"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
@@ -40,7 +40,14 @@ func (b *Blog) Register(app *laravel.Registrar) error {
 		route.Middleware(auth.Via(harmony.Passport())).Get("/blog/passport", email)
 		route.Middleware(auth.Via(harmony.Passport("read", "write"))).Get("/blog/passport/write", email)
 	})
-	app.Migrations(db.Migration{
+	app.Commands(hello{})
+
+	return nil
+}
+
+// Migrations are the module's migrations, which the package runs and rolls back.
+func (b *Blog) Migrations() []modules.Migration {
+	return []modules.Migration{{
 		Name: "2026_12_12_100001_create_posts_table",
 		Run: func(ctx context.Context) error {
 			return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
@@ -49,10 +56,7 @@ func (b *Blog) Register(app *laravel.Registrar) error {
 			})
 		},
 		Down: func(ctx context.Context) error { return schema.Drop(ctx, "posts") },
-	})
-	app.Commands(hello{})
-
-	return nil
+	}}
 }
 
 func show(r *web.Request) *web.Response {

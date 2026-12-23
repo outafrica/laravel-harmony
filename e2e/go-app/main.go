@@ -1,5 +1,6 @@
 // A Laravel Go app. Blog, written in Go, is compiled in. Shop, written in PHP,
-// and Payments, written in Rust, run beside it.
+// and Payments, written in Rust, run beside it, in the companions that
+// laravel-harmony-modules starts and forwards to.
 package main
 
 import (
@@ -8,6 +9,7 @@ import (
 	"html"
 	"os"
 
+	modules "github.com/outafrica/laravel-harmony-modules/go"
 	harmony "github.com/outafrica/laravel-harmony/go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -17,11 +19,9 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/hash"
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
-	"modules"
 	"modules/blog"
 	"modules/comments"
 )
@@ -31,10 +31,9 @@ func main() {
 		Packages: []laravel.Package{harmony.New(), modules.New(
 			modules.Module{Name: "Blog", Package: blog.New()},
 			modules.Module{Name: "Comments", Package: comments.New()},
-		)},
+		).ProhibitDestructiveCommands(os.Getenv("PROHIBIT_DESTRUCTIVE_COMMANDS") == "true")},
 		Users: []laravel.UserProvider{harmony.Users()},
 		Configure: func(cfg *config.Config, env *config.Env) {
-			cfg.Database.ProhibitDestructiveCommands = env.Bool("PROHIBIT_DESTRUCTIVE_COMMANDS", false)
 			if name := cfg.Session.Connection; name != "" && cfg.Session.Driver == "harmony" {
 				cfg.Database.Connections = map[string]config.Connection{name: {URL: env.String("SESSION_DATABASE_URL", "")}}
 			}
@@ -47,10 +46,6 @@ func main() {
 		}},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web.Append(auth.Session[harmony.HostUser]{})
-			// Forward as soon as the host is checked. The companion runs the rest
-			// of these middleware itself.
-			m.Remove(middleware.TrustHosts{})
-			m.Global.Prepend(middleware.TrustHosts{}, forwardToModules("../app/Modules"))
 		},
 	})
 }

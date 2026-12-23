@@ -1,20 +1,19 @@
 {
     "name": "harmony/e2e-php-companion",
     "type": "project",
-    "description": "Runs the PHP modules of an app written in Rust or Go",
+    "description": "Runs the PHP modules of the Rust and Go apps",
     "license": "MIT",
     "require": {
         "php": "^8.3",
         "laravel/framework": "^13.17",
         "laravel/passport": "^13.0",
         "laravel/sanctum": "^4.3",
-        "nwidart/laravel-modules": "^13.6",
-        "outafrica/laravel-harmony": "@dev"
+        "outafrica/laravel-harmony": "@dev",
+        "outafrica/laravel-harmony-modules": "dev-main#82b7d765f636add8d377c49177cec2fb8bd10310"
     },
     "autoload": {
         "psr-4": {
-            "App\\Models\\": "../../../app/Models/",
-            "Modules\\Shop\\": "../../Shop/app/"
+            "App\\Models\\": "../../../app/Models/"
         }
     },
     "scripts": {
@@ -41,6 +40,11 @@
             "options": {
                 "symlink": true
             }
+        },
+        {
+            "name": "modules",
+            "type": "vcs",
+            "url": "https://github.com/outafrica/laravel-harmony-modules"
         }
     ]
 }

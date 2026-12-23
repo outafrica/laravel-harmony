@@ -1,26 +1,20 @@
 //! A Laravel Rust app. Payments, written in Rust, is compiled in. Shop, written in PHP, and Blog,
-//! written in Go, run beside it.
-
-mod forward;
+//! written in Go, run beside it, in the companions that laravel-harmony-modules starts and forwards to.
 
 use laravel::auth::Auth;
 use laravel::config::database::ConnectionConfig;
 use laravel::db::{seeder, values};
 use laravel::foundation::ApplicationBuilder;
-use laravel::http::middleware::TrustHosts;
 use laravel::view::Html;
 use laravel::{Application, db, hash};
 use laravel_harmony::{HarmonyServiceProvider, HostUser, HostUsers};
-use modules::Modules;
-
-use crate::forward::ForwardToModules;
+use laravel_harmony_modules::Modules;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_config(|config, env| {
-            config.console.prohibit_destructive_commands = env.get("PROHIBIT_DESTRUCTIVE_COMMANDS").unwrap_or(false);
             if let (Some(name), Some(url)) =
                 (config.session.connection.clone(), env.get::<String>("SESSION_DATABASE_URL"))
             {
@@ -32,6 +26,9 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(HarmonyServiceProvider::from_env());
             providers.add(
                 Modules::default()
+                    .prohibit_destructive_commands(
+                        std::env::var("PROHIBIT_DESTRUCTIVE_COMMANDS").is_ok_and(|value| value == "true"),
+                    )
                     .with("Payments", module_payments::PaymentsServiceProvider)
                     .with("Refunds", module_refunds::RefundsServiceProvider),
             );
@@ -43,12 +40,6 @@ pub fn configure() -> ApplicationBuilder {
             routing.web(|route| {
                 route.get("/", home);
             });
-        })
-        .with_middleware(|middleware, _| {
-            // Forward as soon as the host is checked. The companion runs the rest of these middleware
-            // itself.
-            middleware.remove::<TrustHosts>();
-            middleware.prepend(ForwardToModules::enabled()).prepend(TrustHosts::new());
         })
 }
 

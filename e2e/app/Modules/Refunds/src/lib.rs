@@ -4,12 +4,12 @@
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 
-laravel::db::migrations!(fn migrations = "database/migrations");
+laravel_harmony_modules::migrations!(fn migrations = "database/migrations");
 
 pub struct RefundsServiceProvider;
 
 impl ServiceProvider for RefundsServiceProvider {
     fn register(&self, app: &mut Registrar) {
-        app.migrations().add(migrations());
+        migrations().register(app);
     }
 }

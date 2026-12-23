@@ -12,14 +12,14 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use sha2::{Digest, Sha256};
 
-laravel::db::migrations!(fn migrations = "database/migrations");
+laravel_harmony_modules::migrations!(fn migrations = "database/migrations");
 
 pub struct PaymentsServiceProvider;
 
 impl ServiceProvider for PaymentsServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.discover(env!("CARGO_CRATE_NAME"));
-        app.migrations().add(migrations());
+        migrations().register(app);
         app.routing().web(|route| {
             route.get("/payments", show);
             route.post("/payments/login", login);

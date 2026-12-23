@@ -45,23 +45,17 @@ start_redis() {
     wait_for $redis_port
 }
 
-# The first build takes minutes, so do it before waiting for a server to answer.
+# The app on 8700, and the companions of the other two languages on their ports.
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 export MAIN=${MAIN:-php}
 case $MAIN in
-    php) rust=app/Modules/.runtime/rust ports="8700 8701 8702" ;;
-    rust) rust=rust-app ports="8700 8702 8703" ;;
-    go) rust=app/Modules/.runtime/rust ports="8700 8701 8703" ;;
+    php) ports="8700 8701 8702" ;;
+    rust) ports="8700 8702 8703" ;;
+    go) ports="8700 8701 8703" ;;
     *) echo "Unknown MAIN: $MAIN"; exit 1 ;;
 esac
-(cd $rust && cargo build -q) || exit 1
-(cd modules/go && go test ./...) || exit 1
 
 result=0
-must_be_free $ports
-./setup.sh > "$data/setup.txt" 2>&1 || { tail -30 "$data/setup.txt"; exit 1; }
-./forward.py > "$data/forward.txt" 2>&1 || result=1
-head -1 "$data/forward.txt"; grep -v '^ok\|^==\|^$\|^all passed\|failed$' "$data/forward.txt"; grep -c '^ok' "$data/forward.txt" | sed 's/$/ checks passed/'
 everything="sqlite mysql pgsql redis sqlite-ulid-encrypted mysql-uuid-encrypted-offset pgsql-uuid-encrypted-newyork redis-uuid-encrypted mysql-ulid-nairobi-offset pgsql-ulid-nairobi sqlite-connection-newyork"
 started=" "
 for name in "${@:-$everything}"; do for run in $name; do
@@ -94,12 +88,18 @@ for name in "${@:-$everything}"; do for run in $name; do
     }
     restart_site() { stop_site; for port in $ports; do for _ in $(seq 1 20); do listening $port || break; sleep 0.5; done; done; }
 
-    with_settings ./setup.sh > "$data/setup.txt" 2>&1 || { echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"; exit 1; }
+    # What is left of the run before, for when preparing fails.
+    { ps -eo pid,ppid,etime,args | grep -E 'companion|rust-app|go-app|artisan|php -S' | grep -v grep; ls -la app/database; } > "$data/before.txt" 2>&1
+    with_settings ./setup.sh > "$data/setup.txt" 2>&1 || {
+        echo "FAIL  preparing $run"; tail -30 "$data/setup.txt"
+        echo "== before preparing"; cat "$data/before.txt"; echo "== the end of the site's log"; tail -40 "$data/serve.log"
+        exit 1
+    }
     with_settings ./rollback.php > "$data/rollback.txt" 2>&1 || result=1
     : > "$data/serve.log"; start_site
     with_settings ./test.py > "$data/$run.txt" 2>&1 || result=1
-    if [ "$MAIN" = php ]; then check="php app/artisan"; else check="./serve.sh exec php"; fi
-    if with_settings $check harmony:check > "$data/check.txt" 2>&1; then echo "ok    harmony:check" >> "$data/$run.txt"
+    if [ "$MAIN" = php ]; then check=(./serve.sh exec); else check=(./serve.sh exec module:exec php --); fi
+    if with_settings "${check[@]}" harmony:check > "$data/check.txt" 2>&1; then echo "ok    harmony:check" >> "$data/$run.txt"
     else echo "FAIL  harmony:check: $(tr -s '\n ' ' ' < "$data/check.txt")" >> "$data/$run.txt"; result=1; fi
 
     # Change APP_KEY, first keeping the old key and then forgetting it.

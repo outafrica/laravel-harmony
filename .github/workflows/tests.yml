@@ -182,7 +182,7 @@ jobs:
           tools=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin
           "$tools/llvm-profdata" merge -sparse "$coverage"/rust/*.profraw -o "$RUNNER_TEMP/rust.profdata"
           objects=()
-          for program in e2e/app/Modules/.runtime/rust/target/debug/runtime e2e/rust-app/target/debug/rust-app; do
+          for program in e2e/app/Modules/.runtime/rust/target/debug/companion e2e/rust-app/target/debug/rust-app; do
             [ -f "$program" ] && objects+=(-object "$program")
           done
           "$tools/llvm-cov" export -format=lcov -instr-profile="$RUNNER_TEMP/rust.profdata" "${objects[@]}" > e2e-coverage/rust.lcov

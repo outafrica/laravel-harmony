@@ -1,0 +1,7 @@
+{
+    "Blog": true,
+    "Comments": true,
+    "Payments": true,
+    "Refunds": true,
+    "Shop": false
+}
