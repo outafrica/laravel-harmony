@@ -190,6 +190,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [
 
 - [Architecture](docs/architecture.md): how the three packages share a login
 - [Assurance case](docs/assurance-case.md): why the security requirements are met
+- [Security review brief](docs/security-review.md): the scope for an outside review, which the package still needs
 - [Roadmap](ROADMAP.md): what is planned for the next year
 - [Governance](GOVERNANCE.md) and [code of conduct](CODE_OF_CONDUCT.md)
 
