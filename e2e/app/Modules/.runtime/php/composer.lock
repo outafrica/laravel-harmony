@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "eaaf94e885563e741b344526126be44c",
+    "content-hash": "d9071cc4cefe317a10ca7d9acde9ce6c",
     "packages": [
         {
             "name": "brick/math",
@@ -2992,16 +2992,16 @@
         },
         {
             "name": "outafrica/laravel-harmony-modules",
-            "version": "dev-main",
+            "version": "v0.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/outafrica/laravel-harmony-modules.git",
-                "reference": "82b7d765f636add8d377c49177cec2fb8bd10310"
+                "reference": "2840482f65054134fdaccd6a30acd327f60f567f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/82b7d765f636add8d377c49177cec2fb8bd10310",
-                "reference": "82b7d765f636add8d377c49177cec2fb8bd10310",
+                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/2840482f65054134fdaccd6a30acd327f60f567f",
+                "reference": "2840482f65054134fdaccd6a30acd327f60f567f",
                 "shasum": ""
             },
             "require": {
@@ -3027,69 +3027,29 @@
             "suggest": {
                 "nwidart/laravel-actuator": "Report module health on the actuator health endpoint and list the modules on a modules endpoint (^1.1)."
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
-                    "providers": [
-                        "Nwidart\\Modules\\LaravelModulesServiceProvider"
-                    ],
                     "aliases": {
                         "Module": "Nwidart\\Modules\\Facades\\Module"
-                    }
+                    },
+                    "providers": [
+                        "Nwidart\\Modules\\LaravelModulesServiceProvider"
+                    ]
                 },
                 "branch-alias": {
-                    "dev-main": "0.1.x-dev"
+                    "dev-main": "0.2.x-dev"
                 }
             },
             "autoload": {
-                "psr-4": {
-                    "Nwidart\\Modules\\": "src"
-                },
                 "files": [
                     "src/helpers.php"
-                ]
-            },
-            "autoload-dev": {
+                ],
                 "psr-4": {
-                    "Nwidart\\Modules\\Tests\\": "tests",
-                    "Modules\\Recipe\\": "tests/stubs/valid/Recipe"
+                    "Nwidart\\Modules\\": "src"
                 }
             },
-            "scripts": {
-                "test": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "phpunit --no-coverage"
-                ],
-                "test-coverage": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "@putenv XDEBUG_MODE=coverage",
-                    "phpunit --coverage-html build/coverage --coverage-text --only-summary-for-coverage-text"
-                ],
-                "update-snapshots": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "@putenv UPDATE_SNAPSHOTS=true",
-                    "phpunit --no-coverage"
-                ],
-                "lint": [
-                    "pint"
-                ],
-                "lint:check": [
-                    "pint --test"
-                ],
-                "analyse": [
-                    "phpstan analyse --memory-limit=1G"
-                ],
-                "check": [
-                    "@lint:check",
-                    "@analyse",
-                    "@test"
-                ],
-                "bench": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "@php benchmarks/bench.php"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -3110,10 +3070,10 @@
                 "rust"
             ],
             "support": {
-                "source": "https://github.com/outafrica/laravel-harmony-modules/tree/main",
-                "issues": "https://github.com/outafrica/laravel-harmony-modules/issues"
+                "issues": "https://github.com/outafrica/laravel-harmony-modules/issues",
+                "source": "https://github.com/outafrica/laravel-harmony-modules/tree/v0.2.0"
             },
-            "time": "2026-12-23T18:12:00+00:00"
+            "time": "2026-12-24T06:28:01+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -7252,8 +7212,7 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "outafrica/laravel-harmony": 20,
-        "outafrica/laravel-harmony-modules": 20
+        "outafrica/laravel-harmony": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
