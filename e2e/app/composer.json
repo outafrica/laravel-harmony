@@ -10,7 +10,7 @@
         "laravel/passport": "^13.0",
         "laravel/sanctum": "^4.3",
         "outafrica/laravel-harmony": "@dev",
-        "outafrica/laravel-harmony-modules": "dev-main#82b7d765f636add8d377c49177cec2fb8bd10310"
+        "outafrica/laravel-harmony-modules": "^0.2"
     },
     "autoload": {
         "psr-4": {
@@ -49,11 +49,6 @@
             "options": {
                 "symlink": true
             }
-        },
-        {
-            "name": "modules",
-            "type": "vcs",
-            "url": "https://github.com/outafrica/laravel-harmony-modules"
         }
     ]
 }
