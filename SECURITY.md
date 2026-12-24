@@ -23,7 +23,7 @@ Before 1.0, only the latest release gets fixes. Patch versions don't change how 
 
 ## Status
 
-This is an early version and has not had an outside security review. Do not use it in production. [Security testing](docs/security-testing.md) lists the attacks it is tested against and what is still missing.
+This is an early version and has not had an outside security review. Do not use it in production. [Security testing](docs/security-testing.md) lists the attacks it is tested against and what is still missing. To help with a review, see the [security review brief](docs/security-review.md).
 
 ## Known limits
 

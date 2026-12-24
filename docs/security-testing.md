@@ -18,7 +18,7 @@ If one app passes requests on to another, as the [test app](../e2e) does, two mo
 
 ## What is tested
 
-The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, first with a PHP app as the one visitors reach, then a Rust app, then a Go app, with sessions in SQLite, MySQL, PostgreSQL and Redis. With a Rust or Go app, Sanctum and Passport run in its PHP module. [More tests](../e2e/keys.py) change `APP_KEY`, and [others](../e2e/forward.py) check exactly what each app passes on to a module.
+The [cross-language tests](../e2e/test.py) try each of these on PHP, Rust and Go, first with a PHP app as the one visitors reach, then a Rust app, then a Go app, with sessions in SQLite, MySQL, PostgreSQL and Redis. With a Rust or Go app, Sanctum and Passport run in its PHP module. [More tests](../e2e/keys.py) change `APP_KEY`, and [others](https://github.com/outafrica/laravel-harmony-modules/blob/main/e2e/forward.py), in laravel-harmony-modules, check exactly what each app passes on to a module.
 
 | Attack or failure | Result |
 | --- | --- |
@@ -113,4 +113,4 @@ A review on 16 December 2026, by the author's own tools rather than someone outs
 | "Remember me" expiry is enforced in all three languages | Met. Laravel Rust and Go 0.3 leave the expiry date out, so this package adds and checks it |
 | **Someone outside the project with security experience has reviewed it** | Not met. Tests written by the author miss what the author did not think of |
 
-If you can help with a review, please do. Start with the [PHP guard](../src/HarmonyGuard.php), the token checks in [Go](../go/tokens.go) and [Rust](../rust/src/tokens.rs), the [Go converter](../go/layout.go) and the [Rust converter](../rust/src/layout.rs), and report what you find privately.
+If you can help with a review, please do. The [security review brief](security-review.md) gives the scope, where to start and how to report what you find privately.

@@ -6,7 +6,7 @@ What Laravel Harmony plans for the year to December 2027, and what it won't do. 
 
 **Ready for production**
 
-- An outside security review of the PHP guard, the token checks and the session converters. Until it has been done, the README says not to use the package in production.
+- An outside security review of the PHP guard, the token checks and the session converters, as the [security review brief](docs/security-review.md) describes. Until it has been done, the README says not to use the package in production.
 - Fix whatever the review finds, then drop the "early version" warning.
 
 **Keeping up with Laravel**
