@@ -215,6 +215,40 @@ jobs:
       - run: cargo package --features redis,laravel-rust/database-sqlite
       - run: cargo install cargo-audit --version 0.23.0 --locked && cargo audit
 
+  # Installs the package with Pico (picophp.dev), a package manager that reads composer.json, and
+  # runs the tests. Pico is new, so a failure here is reported but doesn't fail the run.
+  pico:
+    name: PHP with Pico
+    if: github.workflow == 'Tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: redis, pdo_sqlite
+          coverage: none
+      - name: Install Pico
+        env:
+          PICO_VERSION: v0.2.0
+          PICO_SHA256: 8381053fecd8f61419e54767b959a2c0a7ca05da45ac56f71d93079a93306772
+        run: |
+          curl -sSfL --retry 3 -o pico "https://github.com/WendellAdriel/pico/releases/download/$PICO_VERSION/pico_linux_amd64"
+          echo "$PICO_SHA256  pico" | sha256sum --check
+          chmod +x pico && sudo mv pico /usr/local/bin/pico
+          pico --version --no-ansi
+      - run: pico update --no-interaction --no-ansi
+      - run: pico run-script test --no-ansi
+
   coverage:
     name: Coverage
     needs: together
