@@ -212,7 +212,7 @@ jobs:
         run: cargo update
       - run: cargo clippy --all-targets --features redis,laravel-rust/database-sqlite -- -D warnings
       - run: cargo test --features redis,laravel-rust/database-sqlite
-      - run: cargo package --features redis,laravel-rust/database-sqlite
+      - run: cargo package --features redis,laravel-rust/database-sqlite ${{ github.event_name == 'schedule' && '--allow-dirty' || '' }}
       - run: cargo install cargo-audit --version 0.23.0 --locked && cargo audit
 
   # Installs the package with Pico (picophp.dev), a package manager that reads composer.json, and
