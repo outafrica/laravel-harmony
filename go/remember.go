@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/session"
 	"go.laravel.com/web"
 )
@@ -15,7 +16,8 @@ import (
 const rememberCookie = "remember_web"
 
 // rememberExpiry puts the expiry date in "remember me" cookies and refuses
-// those without one. Laravel Go 0.3 leaves this to the browser, so a copied
+// those without one. It also converts their fingerprint, as the session codec
+// does. Laravel Go 0.3 leaves this to the browser, so a copied
 // cookie would work until the user logs out.
 type rememberExpiry struct{}
 
@@ -26,9 +28,19 @@ func (rememberExpiry) Handle(r *web.Request, next web.Next) *web.Response {
 
 		return web.Fail(errWrongOrder)
 	}
-	r.SetCookies(slices.DeleteFunc(slices.Clone(r.Cookies()), func(c *http.Cookie) bool {
+	sent := slices.DeleteFunc(slices.Clone(r.Cookies()), func(c *http.Cookie) bool {
 		return c.Name == rememberCookie && !remembers(c.Value, time.Now())
-	}))
+	})
+	for i, c := range sent {
+		if c.Name == rememberCookie {
+			native, err := convertCookie(r, c, intoGo)
+			if err != nil {
+				return web.Fail(err)
+			}
+			sent[i] = native
+		}
+	}
+	r.SetCookies(sent)
 
 	res := next(r)
 
@@ -37,11 +49,27 @@ func (rememberExpiry) Handle(r *web.Request, next web.Next) *web.Response {
 		if c.Name == rememberCookie && c.MaxAge > 0 {
 			dated := *c
 			dated.Value = withExpiry(c.Value, time.Now().Add(time.Duration(c.MaxAge)*time.Second))
-			cookies[i] = &dated
+			converted, err := convertCookie(r, &dated, intoShared)
+			if err != nil {
+				return web.Fail(err)
+			}
+			cookies[i] = converted
 		}
 	}
 
 	return res
+}
+
+// convertCookie returns a copy of a remember cookie with its fingerprint converted.
+func convertCookie(r *web.Request, c *http.Cookie, d direction) (*http.Cookie, error) {
+	encrypter, err := crypt.From(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	converted := *c
+	converted.Value, err = convertRemember(r.Context(), c.Value, encrypter.Keys(), findUser, d)
+
+	return &converted, err
 }
 
 var errWrongOrder = errors.New("harmony: auth.Session ran before the check of \"remember me\" expiry, so an expired cookie could log in: add it to m.Web with Append")

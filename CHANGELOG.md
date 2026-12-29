@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Works with Laravel Go 0.6 and later, and needs Laravel Go 0.7. Laravel Go 0.6 signs a login's fingerprint in a new way, so PHP and Rust refused its logins and remember cookies, and it refused theirs. Sessions and remember cookies keep the fingerprint that PHP and Laravel Rust write, and the Go package converts it as Laravel Go reads and writes them. It converts only a fingerprint that is valid for the user under one of the app's keys, and looks the user up to check it
+
 ## 0.1.5 (2026-12-17)
 
 - Signs the `v<version>` and `go/v<version>` tags with gitsign in the release workflow, and checks them with git, since `gitsign verify-tag` can't read this repository's SHA-256 object names. SECURITY.md says how to check them
