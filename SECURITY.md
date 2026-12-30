@@ -16,7 +16,7 @@ You are credited by name in the advisory and the release notes, unless you ask n
 
 | Version | Security fixes |
 | --- | --- |
-| Latest 0.1.x | Yes |
+| Latest 0.2.x | Yes |
 | Older versions | No. Update to the latest |
 
 Before 1.0, only the latest release gets fixes. Patch versions don't change how the package is set up, so updating is safe. [CHANGELOG.md](CHANGELOG.md) lists what each version changes. How the package is built to be secure is in the [assurance case](docs/assurance-case.md).
@@ -39,8 +39,8 @@ From 0.1.3, each release is signed with [Sigstore](https://www.sigstore.dev/) by
 - **Rust:** download the crate that crates.io serves, and check it:
 
   ```bash
-  curl -sSfLO https://static.crates.io/crates/laravel-harmony/laravel-harmony-0.1.5.crate
-  gh attestation verify laravel-harmony-0.1.5.crate --repo outafrica/laravel-harmony
+  curl -sSfLO https://static.crates.io/crates/laravel-harmony/laravel-harmony-0.2.0.crate
+  gh attestation verify laravel-harmony-0.2.0.crate --repo outafrica/laravel-harmony
   ```
 
 - **Tags:** from 0.1.5, the `v<version>` and `go/v<version>` tags are signed by the release workflow with [gitsign](https://github.com/sigstore/gitsign), so they show who made them and that they haven't moved. GitHub doesn't list them as verified, since it doesn't know Sigstore's certificates. This repository uses SHA-256 object names, which `gitsign verify-tag` can't read, so check a tag with git, which hands the signature to gitsign. In a clone of the repository:
@@ -55,8 +55,8 @@ From 0.1.3, each release is signed with [Sigstore](https://www.sigstore.dev/) by
 - **PHP and Go:** Composer and Go install from the release's tag. Each GitHub release has the same files as `laravel-harmony-<version>.tar.gz`. Check it, and compare it with what you installed:
 
   ```bash
-  gh release download v0.1.5 --repo outafrica/laravel-harmony --pattern '*.tar.gz'
-  gh attestation verify laravel-harmony-0.1.5.tar.gz --repo outafrica/laravel-harmony
+  gh release download v0.2.0 --repo outafrica/laravel-harmony --pattern '*.tar.gz'
+  gh attestation verify laravel-harmony-0.2.0.tar.gz --repo outafrica/laravel-harmony
   ```
 
 - **Go** also checks every module it downloads against the public [checksum database](https://sum.golang.org/) itself, so a changed tag is refused.
