@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6ec8a517374d72df01b2a9b4caa6211c",
+    "content-hash": "decb595df41a26343cadb9af853066db",
     "packages": [
         {
             "name": "brick/math",
@@ -2943,11 +2943,11 @@
         },
         {
             "name": "outafrica/laravel-harmony",
-            "version": "dev-fix/laravel-go-fingerprint",
+            "version": "dev-laravel-rust-0.7",
             "dist": {
                 "type": "path",
                 "url": "../..",
-                "reference": "645dad52ae18be22362245213f39e39ec120a5ad47286e74ab05be4b5ec41b00"
+                "reference": "5114e89b64902936c2eee7f8bdb04088d645765b633524a16f632e1b929ce322"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -3000,16 +3000,16 @@
         },
         {
             "name": "outafrica/laravel-harmony-modules",
-            "version": "v0.3.0",
+            "version": "v0.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/outafrica/laravel-harmony-modules.git",
-                "reference": "6ad0422fe297c1876456bc41922f9c377f9ab4b4"
+                "reference": "85b5b0b490a53ffa31e8e246ffcae4c683fab2cc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/6ad0422fe297c1876456bc41922f9c377f9ab4b4",
-                "reference": "6ad0422fe297c1876456bc41922f9c377f9ab4b4",
+                "url": "https://api.github.com/repos/outafrica/laravel-harmony-modules/zipball/85b5b0b490a53ffa31e8e246ffcae4c683fab2cc",
+                "reference": "85b5b0b490a53ffa31e8e246ffcae4c683fab2cc",
                 "shasum": ""
             },
             "require": {
@@ -3046,7 +3046,7 @@
                     ]
                 },
                 "branch-alias": {
-                    "dev-main": "0.3.x-dev"
+                    "dev-main": "0.4.x-dev"
                 }
             },
             "autoload": {
@@ -3079,9 +3079,9 @@
             ],
             "support": {
                 "issues": "https://github.com/outafrica/laravel-harmony-modules/issues",
-                "source": "https://github.com/outafrica/laravel-harmony-modules/tree/v0.3.0"
+                "source": "https://github.com/outafrica/laravel-harmony-modules/tree/v0.4.0"
             },
-            "time": "2026-12-29T15:59:25+00:00"
+            "time": "2027-01-01T14:15:51+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
