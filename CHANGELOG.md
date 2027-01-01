@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Works with Laravel Rust 0.7, and the Rust package now requires it. Its Sanctum and Passport guards take the request as `&mut Request`, as Laravel Rust 0.7's `RequestGuard` asks
-- CI opens an issue each Monday when Laravel Rust or Laravel Go has a release that the package doesn't use yet
+- CI opens a pull request each Monday for a new release of Laravel Rust, Laravel Go, Laravel or PHP that the package doesn't use yet. It changes every place that names the version and refreshes the lock files. The `FRAMEWORK_UPDATES_TOKEN` secret lets its pull requests run the tests like anyone's
 
 ## 0.2.0 (2026-12-30)
 
