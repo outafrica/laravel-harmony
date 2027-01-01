@@ -20,7 +20,7 @@ Only simple values can be shared: text, numbers, lists and maps. PHP objects can
 
 ## What you need
 
-- Laravel 13 on PHP 8.3 or later, Laravel Rust 0.3, or Laravel Go 0.7
+- Laravel 13 on PHP 8.3 or later, Laravel Rust 0.7, or Laravel Go 0.7
 - The apps on the same domain, so the browser sends them the same cookie
 - One users table, and one place for sessions: SQLite, MySQL, PostgreSQL or Redis
 

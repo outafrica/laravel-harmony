@@ -16,7 +16,7 @@ features = ["redis", "laravel-rust/database-sqlite"]
 redis = ["laravel-rust/redis"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.7", default-features = false, features = ["database"] }
 base64 = "0.23"
 cookie = { version = "0.18", features = ["percent-encode"] }
 http = "1"

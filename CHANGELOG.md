@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Works with Laravel Rust 0.7, and the Rust package now requires it. Its Sanctum and Passport guards take the request as `&mut Request`, as Laravel Rust 0.7's `RequestGuard` asks
+- CI opens an issue each Monday when Laravel Rust or Laravel Go has a release that the package doesn't use yet
+
 ## 0.2.0 (2026-12-30)
 
 - Works with Laravel Go 0.6 and later, and needs Laravel Go 0.7. Laravel Go 0.6 signs a login's fingerprint in a new way, so PHP and Rust refused its logins and remember cookies, and it refused theirs. Sessions and remember cookies keep the fingerprint that PHP and Laravel Rust write, and the Go package converts it as Laravel Go reads and writes them. It converts only a fingerprint that is valid for the user under one of the app's keys, and looks the user up to check it

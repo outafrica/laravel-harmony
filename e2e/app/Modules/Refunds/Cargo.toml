@@ -7,4 +7,4 @@ publish = false
 
 [dependencies]
 laravel-harmony-modules = { path = "../../vendor/outafrica/laravel-harmony-modules/rust" }
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.7", default-features = false, features = ["database"] }
