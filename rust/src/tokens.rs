@@ -318,7 +318,7 @@ async fn user_of<T: Tokens>(
 impl RequestGuard for Sanctum {
     type User = HostUser;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<HostUser>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<HostUser>> {
         user_of(self, &self.0, request).await
     }
 }
@@ -326,7 +326,7 @@ impl RequestGuard for Sanctum {
 impl RequestGuard for Passport {
     type User = HostUser;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<HostUser>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<HostUser>> {
         user_of(self, &self.0, request).await
     }
 }

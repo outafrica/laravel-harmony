@@ -38,7 +38,7 @@ The options are `uuid`, `ulid`, `encrypted`, `connection`, and for other timezon
 
 ## Rolling back a module
 
-The apps use the released Laravel Rust 0.3.0 and Laravel Go 0.7.0. A Rust or Go module gives each migration a `down` through laravel-harmony-modules.
+The apps use the released Laravel Rust 0.7.0 and Laravel Go 0.7.0. A Rust or Go module gives each migration a `down` through laravel-harmony-modules.
 
 All three languages record their migrations in one `migrations` table. This rolls back one module by name, whichever language it is in:
 
@@ -70,7 +70,7 @@ There are two modules in Rust, [Payments](app/Modules/Payments) and [Refunds](ap
 - in the Rust and Go apps, the PHP module rolls back by name too
 - a module that doesn't exist is an error
 
-Neither Laravel Rust 0.3.0 nor Laravel Go 0.7.0 can prohibit its own `migrate:fresh`, so that isn't checked.
+Neither Laravel Rust 0.7.0 nor Laravel Go 0.7.0 can prohibit its own `migrate:fresh`, so that isn't checked.
 
 ## In a browser
 

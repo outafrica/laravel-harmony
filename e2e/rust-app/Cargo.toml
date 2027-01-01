@@ -13,7 +13,7 @@ name = "rust-app"
 path = "src/main.rs"
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "database-mysql", "database-postgres", "redis"] }
+laravel-rust = { version = "0.7", default-features = false, features = ["database-sqlite", "database-mysql", "database-postgres", "redis"] }
 laravel-harmony = { path = "../../rust", features = ["redis"] }
 module-payments = { path = "../app/Modules/Payments" }
 module-refunds = { path = "../app/Modules/Refunds" }
