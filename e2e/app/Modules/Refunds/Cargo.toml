@@ -6,5 +6,5 @@ rust-version = "1.99"
 publish = false
 
 [dependencies]
-laravel-harmony-modules = { path = "../../vendor/outafrica/laravel-harmony-modules/rust" }
+laravel-harmony-modules = "0.5"
 laravel-rust = { version = "0.7", default-features = false, features = ["database"] }

@@ -3,8 +3,8 @@ module go-app
 go 1.27
 
 require (
-	github.com/outafrica/laravel-harmony-modules/go v0.0.0
-	github.com/outafrica/laravel-harmony/go v0.0.0
+	github.com/outafrica/laravel-harmony-modules/go v0.5.0
+	github.com/outafrica/laravel-harmony/go v0.3.0
 	go.laravel.com v0.7.0
 	modules/blog v0.0.0
 	modules/comments v0.0.0
@@ -59,8 +59,6 @@ require (
 )
 
 replace (
-	// The package's Go library, as Composer installed it for the PHP app.
-	github.com/outafrica/laravel-harmony-modules/go => ../app/vendor/outafrica/laravel-harmony-modules/go
 	github.com/outafrica/laravel-harmony/go => ../../go
 	modules/blog => ../app/Modules/Blog
 	modules/comments => ../app/Modules/Comments

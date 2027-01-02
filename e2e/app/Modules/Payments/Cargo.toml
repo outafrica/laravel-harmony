@@ -6,9 +6,9 @@ rust-version = "1.99"
 publish = false
 
 [dependencies]
-laravel-harmony-modules = { path = "../../vendor/outafrica/laravel-harmony-modules/rust" }
+laravel-harmony-modules = "0.5"
 laravel-rust = { version = "0.7", default-features = false, features = ["database"] }
-laravel-harmony = { path = "../../../../rust", features = ["redis"] }
+laravel-harmony = { version = "0.3", features = ["redis"] }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["time"] }

@@ -8,7 +8,7 @@ Three small apps that hold the same modules:
 | Laravel Rust, in `rust-app` | Rust at `/payments` | Go at `/blog`, PHP at `/shop` |
 | Laravel Go, in `go-app` | Go at `/blog` | Rust at `/payments`, PHP at `/shop` |
 
-The modules are in `app/Modules`, and no module changes between apps. They use [laravel-harmony-modules](https://github.com/outafrica/laravel-harmony-modules), as its guides show: a module in another language runs in a companion beside the app, from `app/Modules/.runtime`, which the app's `module:serve` starts and forwards to. The PHP app requires the released package (`^0.2`) from Packagist, and the Rust and Go code uses the copy that Composer installs in `app/vendor`, so one lock file pins all three.
+The modules are in `app/Modules`, and no module changes between apps. They use [laravel-harmony-modules](https://github.com/outafrica/laravel-harmony-modules), as its guides show: a module in another language runs in a companion beside the app, from `app/Modules/.runtime`, which the app's `module:serve` starts and forwards to. The PHP app requires the released package (`^0.5`) from Packagist, and the Rust and Go code asks crates.io and the Go proxy for the same release, as `module:companion` writes it. laravel-harmony comes from this checkout in all three languages: Composer links it, [`.cargo/config.toml`](.cargo/config.toml) patches crates.io's copy, and each `go.mod` replaces the Go package.
 
 Each app keeps its own module statuses: the PHP app leaves Shop disabled, as its own pages are PHP, and `rust-app` and `go-app` enable it.
 

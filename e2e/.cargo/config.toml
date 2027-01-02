@@ -1,0 +1,4 @@
+# The companion and its modules ask crates.io for laravel-harmony, as laravel-harmony-modules writes them.
+# The tests build this checkout instead, and so does rust-app, from the same folder, so that they share one crate.
+[patch.crates-io]
+laravel-harmony = { path = "../rust" }
