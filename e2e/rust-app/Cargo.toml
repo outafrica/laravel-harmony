@@ -18,7 +18,7 @@ laravel-harmony = { path = "../../rust", features = ["redis"] }
 module-payments = { path = "../app/Modules/Payments" }
 module-refunds = { path = "../app/Modules/Refunds" }
 # The package's Rust library, as Composer installed it for the PHP app.
-laravel-harmony-modules = { path = "../app/vendor/outafrica/laravel-harmony-modules/rust" }
+laravel-harmony-modules = "0.5"
 
 [profile.dev]
 debug = false

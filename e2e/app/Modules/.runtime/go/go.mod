@@ -2,19 +2,7 @@ module companion
 
 go 1.27
 
-replace github.com/outafrica/laravel-harmony-modules/go => ../../../vendor/outafrica/laravel-harmony-modules/go
-
 replace github.com/outafrica/laravel-harmony/go => ../../../../../go
-
-replace modules/blog => ../../Blog
-
-require (
-	github.com/outafrica/laravel-harmony-modules/go v0.0.0
-	github.com/outafrica/laravel-harmony/go v0.0.0
-	go.laravel.com v0.7.0
-	modules/blog v0.0.0
-	modules/comments v0.0.0
-)
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
@@ -62,6 +50,16 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
+)
+
+replace modules/blog => ../../Blog
+
+require (
+	github.com/outafrica/laravel-harmony-modules/go v0.5.0
+	github.com/outafrica/laravel-harmony/go v0.3.0
+	go.laravel.com v0.7.0
+	modules/blog v0.0.0
+	modules/comments v0.0.0
 )
 
 replace modules/comments => ../../Comments

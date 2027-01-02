@@ -1753,7 +1753,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-harmony"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.23.1",
  "cookie",
@@ -1767,7 +1767,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-harmony-modules"
-version = "0.4.0"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6703d981b1aea54e60fdd4d876c0785ceda93a8c78d56d34fcc3b3422039d416"
 dependencies = [
  "axum",
  "dotenvy",
@@ -1778,6 +1780,7 @@ dependencies = [
  "laravel-harmony-modules-macros",
  "laravel-rust",
  "libc",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -1788,7 +1791,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-harmony-modules-macros"
-version = "0.4.0"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a0bd59a878b705f427399a79bd0cc6a70bd8f7bda199c1c7e7f42a60c7aa5f5"
 dependencies = [
  "proc-macro2",
  "quote",
